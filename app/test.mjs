@@ -16,13 +16,11 @@ let click = (v) => a.getByText(v, { exact: true }).first().click(),
   has = async (v) =>
     assert.ok((await a.locator("body").innerText()).includes(v), v),
   file = async (name, text) =>
-    a
-      .locator("input[type=file]")
-      .setInputFiles({
-        name,
-        mimeType: "text/plain",
-        buffer: Buffer.from(text),
-      });
+    a.locator("input[type=file]").setInputFiles({
+      name,
+      mimeType: "text/plain",
+      buffer: Buffer.from(text),
+    });
 a.on("dialog", (x) => x.accept());
 await click("段考區間");
 assert.equal(await a.locator(".mini").count(), 3);
@@ -65,9 +63,15 @@ for (let i = 0; i < 2; i++) {
   await click("儲存");
   await click("確認執行");
 }
+await click("行事曆");
+await a.locator('[title="修改固定課表"]').click();
+await a.locator("form select").first().selectOption({ label: "自然" });
+await click("儲存");
+await click("每週計畫");
 await click("黑板模式");
 await a.locator("input").fill("2027-03-08");
 await has("第1回（免）");
+assert.match(await a.locator(".board h1").innerText(), /^國語/);
 await a.locator("button").first().click();
 await click("進度總覽");
 assert.equal(await a.locator("progress").nth(1).getAttribute("value"), "1");
@@ -89,6 +93,9 @@ await backup();
 await a.locator("input[type=file]").setInputFiles(path);
 await click("教材索引");
 await has("練習二");
+await click("進度總覽");
+assert.equal(await a.locator("progress").nth(1).getAttribute("value"), "1");
+assert.equal(await a.locator(".capacity h2").nth(3).innerText(), "0");
 for (let width of [375, 768, 1024, 1360]) {
   await a.setViewportSize({ width, height: 850 });
   for (let v of ["行事曆", "教材索引", "每週計畫", "進度總覽"]) {

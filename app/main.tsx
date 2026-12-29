@@ -1,7 +1,7 @@
 /// <reference path="./css.d.ts" />
 import React, { Fragment } from "react";
 import { createRoot } from "react-dom/client";
-import { get, set } from "idb-keyval";
+import { get, update } from "idb-keyval";
 import Papa from "papaparse";
 import {
   CalendarDays,
@@ -46,11 +46,13 @@ import {
   slot,
   stats,
   status,
+  capacity,
+  readingDay,
 } from "./model";
 import "./style.css";
-const today = iso(
-  new Date(Date.now() - new Date().getTimezoneOffset() * 60000),
-);
+const localDate = () =>
+  iso(new Date(Date.now() - new Date().getTimezoneOffset() * 60000));
+let today = localDate();
 let db: any = (await get("planner")) || {
   version: 1,
   terms: [term(undefined, true)],
@@ -67,7 +69,10 @@ let ti = 0,
   filter = ["", "", "", "", ""],
   selected = new Set(),
   rows: any[] = [],
-  saved = true;
+  saved = "已自動儲存",
+  revision = db.revision,
+  sequence = 0,
+  writes = Promise.resolve();
 const root = createRoot(document.getElementById("root")!),
   render = () => root.render(<App key={uid()} />),
   open = (m = "", obj: any = {}) => {
@@ -76,13 +81,29 @@ const root = createRoot(document.getElementById("root")!),
     render();
   },
   save = () => {
-    saved = false;
-    set("planner", db)
-      .then(() => {
-        saved = true;
-        document.querySelector("#saved")?.replaceChildren("已自動儲存");
-      })
-      .catch(() => alert("儲存失敗，請立即匯出備份"));
+    saved = "儲存中";
+    const ticket = ++sequence,
+      snapshot = structuredClone(db);
+    writes = writes.then(async () => {
+      const conflict = new Error(
+        "另一個分頁已更新資料。此分頁的變動尚未儲存，請先下載備份再重新整理。",
+      );
+      try {
+        snapshot.revision = uid();
+        await update("planner", (current) => {
+          if (current?.revision !== revision) throw conflict;
+          return snapshot;
+        });
+        revision = db.revision = snapshot.revision;
+        if (ticket === sequence) saved = "已自動儲存";
+      } catch (e) {
+        if (ticket === sequence) {
+          saved = "未儲存，請備份";
+          alert(e === conflict ? conflict.message : "儲存失敗，請立即匯出備份");
+        }
+      }
+      document.querySelector("#saved")?.replaceChildren(saved);
+    });
     open();
   };
 function select(value, options, change, icon?: any) {
@@ -200,6 +221,22 @@ const bookKey = (x) => JSON.stringify(keys.slice(0, 4).map((k) => x[k])),
               ? /^[1-9]\d*$/.test(x[k])
               : true)),
     ) && +x.from <= +x.to;
+function refreshDay() {
+  if (localDate() !== today && !modal) {
+    const follow = date === today;
+    today = localDate();
+    if (follow) date = today;
+    render();
+  }
+}
+window.addEventListener("focus", refreshDay);
+setInterval(refreshDay, 60000);
+window.addEventListener("beforeunload", (e) => {
+  if (saved !== "已自動儲存") {
+    e.preventDefault();
+    e.returnValue = true;
+  }
+});
 function App() {
   let t = db.terms[ti],
     s = t.schools[si],
@@ -227,7 +264,8 @@ function App() {
     items = books.flatMap((b) =>
       b.items.map((x) => ({ ...b, ...x, book: b.id })),
     ),
-    lookup = (x) => items.find((a) => a.id === x.item),
+    itemMap = new Map<string, any>(items.map((a) => [a.id, a])),
+    lookup = (x) => itemMap.get(x.item),
     eligible = (x) =>
       x.kind !== "排除" && [phases[p], "跨階段"].includes(x.phase),
     on = (d, gr = g) => plans.filter((x) => x.grade === gr && x.date === d);
@@ -581,6 +619,22 @@ function App() {
       </>
     );
   }
+  const boardSubjects = [
+    ...new Set(
+      plans
+        .filter((x) => x.date === draft.date)
+        .map(
+          (x) =>
+            lookup(x)?.sub ||
+            (x.custom === "閱讀評量"
+              ? "閱讀"
+              : x.custom === "錯題複習"
+                ? x.custom
+                : ""),
+        )
+        .filter(Boolean),
+    ),
+  ];
   if (modal === "黑板")
     return (
       <div className="board">
@@ -598,7 +652,11 @@ function App() {
           </button>
         </div>
         <h1>
-          {sub(draft.date).sub}　{md(draft.date)}
+          {boardSubjects.join("、") ||
+            (plans.some((x) => x.date === draft.date)
+              ? ""
+              : sub(draft.date).sub)}
+          　{md(draft.date)}
         </h1>
         {grades.map(
           (gr) =>
@@ -610,7 +668,7 @@ function App() {
                   return (
                     <p key={x.id}>
                       {y
-                        ? (y.sub !== sub(draft.date).sub ? y.sub + "　" : "") +
+                        ? (boardSubjects.length > 1 ? y.sub + "　" : "") +
                           y.ver +
                           "　第" +
                           y.num +
@@ -942,15 +1000,8 @@ function App() {
                           (k) =>
                             core.filter((x) => x.kind === k && how(x)).length,
                         ),
-                      all.filter(
-                        (d) =>
-                          sub(d).sub === "閱讀" ||
-                          on(d).some(
-                            (x) =>
-                              lookup(x)?.sub === "閱讀" ||
-                              x.custom === "閱讀評量",
-                          ),
-                      ).length,
+                      all.filter((d) => readingDay(sub(d).sub, on(d), lookup))
+                        .length,
                       left.filter((d) => sub(d).sub === "彈性" && !on(d).length)
                         .length,
                     ][i]
@@ -969,9 +1020,14 @@ function App() {
         {books.map((b) => {
           let list = core.filter((x) => x.book === b.id);
           if (!list.length) return null;
-          let gap =
-            list.filter((x) => x.kind === "必寫" && how(x) !== 2).length -
-            count(b.sub);
+          let { pending, free, gap } = capacity(
+            list,
+            mine,
+            left,
+            b.sub,
+            (d) => sub(d).sub,
+            lookup,
+          );
           return (
             <article key={b.id}>
               <h3>
@@ -996,8 +1052,8 @@ function App() {
               })}
               {ready && gap > 0 && (
                 <p className="notice">
-                  剩餘必寫 {gap + count(b.sub)} 回，固定{b.sub}日 {count(b.sub)}{" "}
-                  天，差 {gap} 個時段，可視教學進度利用彈性日。
+                  仍需安排必寫 {pending} 回，可用固定{b.sub}日 {free} 天，差{" "}
+                  {gap} 個時段，可視教學進度利用彈性日。
                 </p>
               )}
               <p>
@@ -1169,6 +1225,7 @@ function App() {
                 value={o.date}
                 onChange={(e) => {
                   o.date = e.target.value;
+                  o.subject = slot(t, s, o.grade, p, o.date).sub;
                   render();
                 }}
               />
@@ -1189,12 +1246,14 @@ function App() {
                     (a, b) =>
                       Number(b.sub === o.subject) -
                         Number(a.sub === o.subject) ||
-                      types.indexOf(a.kind) - types.indexOf(b.kind),
+                      types.indexOf(a.kind) - types.indexOf(b.kind) ||
+                      Number(a.num) - Number(b.num),
                   )
                   .map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.sub} {a.ver} {a.title} 第{a.num}回 · {a.name} {a.test}{" "}
-                      · P.{a.from}–{a.to} {a.kind}
+                      · P.{a.from}–{a.to} {a.kind}{" "}
+                      {["", "（已安排）", "（已執行）"][status(plans, a.id)]}
                     </option>
                   ))}
               </select>
@@ -1259,6 +1318,13 @@ function App() {
             (!o.item && existing?.custom !== o.custom)
           )
             o.done = false;
+          if (
+            existing?.done &&
+            !o.done &&
+            !confirm("更改日期或內容將重設這筆已執行紀錄，確定修改？")
+          )
+            return false;
+          if (o.item) o.custom = "";
           if (existing) Object.assign(existing, o);
           else t.plans.push(o);
         };
@@ -1351,6 +1417,7 @@ function App() {
           )
             return alertFalse("名稱空白或重複");
           if (
+            [d[7], d[8]].some((v) => v && d[1] && v <= (d[2] || d[1])) ||
             [1, 3, 5].some((i) => d[i + 1] && (!d[i] || d[i + 1] < d[i])) ||
             grades.some((gr) =>
               [0, 1].some((q) => {
@@ -1798,8 +1865,7 @@ function App() {
           progress()
         )}
         <div className="bottom">
-          <span id="saved">{saved ? "已自動儲存" : "儲存中"}</span> ·
-          僅限此瀏覽器　
+          <span id="saved">{saved}</span> · 僅限此瀏覽器　
           <button onClick={() => open("資料備份")}>資料備份</button>
         </div>
       </main>

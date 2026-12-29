@@ -114,3 +114,31 @@ export function status(plans, id) {
   let matches = plans.filter((x) => x.item === id);
   return matches.some((x) => x.done) ? 2 : matches.length ? 1 : 0;
 }
+
+// 同一天的不同版本可以並行，已排妥的回次無須再占用一個空白日。
+export function capacity(list, plans, left, subject, subjectAt, lookup) {
+  const fixed = left.filter((d) => subjectAt(d) === subject);
+  const occupied = new Set(
+    plans
+      .filter((x) => {
+        const y = lookup(x);
+        return !y || y.ver === list[0].ver || y.sub !== subject;
+      })
+      .map((x) => x.date),
+  );
+  const free = fixed.filter((d) => !occupied.has(d)).length;
+  const pending = list.filter(
+    (y) =>
+      y.kind === "必寫" &&
+      !plans.some((x) => x.item === y.id && (x.done || left.includes(x.date))),
+  ).length;
+  return { pending, free, gap: pending - free };
+}
+export function readingDay(subject, plans, lookup) {
+  return (
+    subject === "閱讀" ||
+    plans.some((x) =>
+      x.item ? lookup(x)?.sub === "閱讀" : x.custom === "閱讀評量",
+    )
+  );
+}

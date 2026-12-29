@@ -3,7 +3,7 @@ export const browser = await chromium.launch({
   executablePath: "/usr/bin/chromium",
   args: ["--no-sandbox"],
 });
-export const page = await browser.newPage();
+export const page = await (await browser.newContext()).newPage();
 page.on("pageerror", console.error);
 if (!process.env.URL)
   await page.route("http://localhost:5173/", (route) =>
