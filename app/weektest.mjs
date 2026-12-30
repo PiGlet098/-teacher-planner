@@ -1,0 +1,181 @@
+import { page as a, browser } from "./check.mjs";
+import { term, migrate } from "./model.ts";
+import assert from "node:assert/strict";
+a.setDefaultTimeout(3000);
+const t = term(undefined, true),
+  db = { version: 1, terms: [t] };
+migrate(db);
+const grade = "五年級",
+  sub = "自然",
+  vers = ["康軒", "翰林", "南一"];
+t.roster = vers.map((ver, i) => ({
+  id: "a" + i,
+  code: "A0" + i,
+  grade,
+  school: t.schools[i].id,
+  versions: { 自然: ver },
+  from: "2027-02-11",
+}));
+t.books = vers.map((ver, i) => ({
+  id: "b" + i,
+  ver,
+  grade,
+  sub,
+  title: "教材" + i,
+  items: [1, 2, 3, 4].map((n) => ({
+    id: ver + n,
+    num: String(n),
+    unit: n === 4 && i === 2 ? "2" : "1",
+    note: "",
+    name: "植物",
+    test: n === 4 ? "進階" : "練習",
+    from: "1",
+    to: "2",
+    phase: "期中",
+    kind: n === 4 ? "選寫" : n === 1 ? "一般" : "必寫",
+  })),
+}));
+t.plans = [
+  {
+    id: "prev",
+    grade,
+    date: "2027-03-04",
+    school: t.schools[0].id,
+    item: "康軒2",
+    p: 0,
+    subject: sub,
+    done: false,
+  },
+];
+t.register = {
+  "prev:a0": {
+    id: "prev:a0",
+    plan: "prev",
+    term: t.id,
+    date: "2027-03-04",
+    person: "a0",
+    grade,
+    sub,
+    ver: "康軒",
+    code: "A00",
+    state: 3,
+    kind: "必寫",
+    school: t.schools[0].id,
+    changed: "2027-03-04",
+    num: "2",
+    book: "b0",
+  },
+};
+async function storage(data) {
+  return a.evaluate(
+    (data) =>
+      new Promise((resolve, reject) => {
+        const req = indexedDB.open("keyval-store");
+        req.onsuccess = () => {
+          const tx = req.result.transaction("keyval", "readwrite"),
+            s = tx.objectStore("keyval");
+          if (data) s.put(data, "planner");
+          const r = s.get("planner");
+          tx.oncomplete = () => resolve(r.result);
+          tx.onerror = reject;
+        };
+      }),
+    data,
+  );
+}
+await storage(db);
+const btn = (name) =>
+  a.getByRole("button", { name, exact: true }).first().click();
+const open = async () => {
+  await a.reload();
+  await btn("計畫");
+  await a.waitForSelector(".wk");
+};
+await open();
+const cell = a.locator('[aria-label="五年級 3/11"]');
+await cell.click();
+const pick = (n) =>
+  a
+    .locator(".wkPick")
+    .filter({ hasText: "第" + n + "回" })
+    .first();
+assert.match(await pick(2).innerText(), /待訂正/);
+assert.match(await a.locator(".wkPick").first().innerText(), /第3回/);
+await btn("全選");
+assert.match(await pick(4).innerText(), /無對應項目/);
+a.once("dialog", (d) => d.dismiss());
+await pick(4).click();
+assert.equal(await a.locator(".wkRow").count(), 0);
+await pick(1).click();
+assert.equal(await a.locator(".wkPick").filter({ hasText: "建議" }).count(), 1);
+assert.equal(await cell.innerText(), "1");
+await a.getByText("開放兌換").first().click();
+assert.match(await cell.innerText(), /康 1☆/);
+assert.match(await cell.innerText(), /翰南 1/);
+await a.locator(".wkRow summary").first().click();
+await a.getByLabel("學生代號").first().selectOption("a0");
+await a.getByLabel("替代回數").first().selectOption("康軒4");
+await a
+  .locator(".wkRow button")
+  .filter({ hasText: "加入個別" })
+  .first()
+  .click();
+await a.getByLabel("任務方式").first().selectOption("extra");
+await a.getByLabel("替代回數").first().selectOption("康軒3");
+await a
+  .locator(".wkRow button")
+  .filter({ hasText: "加入個別" })
+  .first()
+  .click();
+await btn("完成");
+await a.waitForTimeout(300);
+await open();
+assert.match(await a.locator(".wkFoot").innerText(), /改寫第4回/);
+await cell.click();
+await a
+  .locator(".wkRow button")
+  .filter({ hasText: "取消安排" })
+  .first()
+  .click();
+await a.locator("dialog button").filter({ hasText: "復原" }).click();
+await btn("完成");
+for (const width of [375, 768, 1024, 1366]) {
+  await a.setViewportSize({ width, height: 850 });
+  assert(await a.evaluate(() => document.body.scrollWidth <= innerWidth));
+  await a.screenshot({ path: "/tmp/week" + width + ".png" });
+}
+await btn("黑板模式");
+assert(!(await a.locator("header").isVisible()));
+assert.match(await a.locator(".wkBoard").innerText(), /A00/);
+await btn("退出");
+await btn("下一週");
+await btn("上一週");
+await btn("本週");
+const saved = (await storage()).terms.find((q) => q.id === t.id);
+assert.equal(
+  saved.plans.filter((p) => p.date === "2027-03-11" && p.done).length,
+  0,
+);
+assert.equal(saved.register["prev:a0"].state, 3);
+assert.match(await a.locator(".wkFoot").innerText(), /加寫第3回/);
+await btn("資料備份");
+a.once("dialog", (d) => d.accept());
+await a
+  .locator("input[type=file]")
+  .last()
+  .setInputFiles({
+    name: "test.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(await storage())),
+  });
+await a.waitForSelector(".todayDesk");
+await btn("計畫");
+assert.match(await a.locator(".wkFoot").innerText(), /改寫第4回/);
+await a.setViewportSize({ width: 375, height: 800 });
+await cell.click();
+assert(
+  await a.locator(".wkEdit").evaluate((el) => el.scrollWidth <= el.clientWidth),
+);
+await a.screenshot({ path: "/tmp/ed.png" });
+console.log("passed");
+await browser.close();

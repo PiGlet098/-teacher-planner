@@ -1,0 +1,248 @@
+.wk {
+  margin: 20px auto;
+  background: white;
+  border-radius: 26px;
+  padding: clamp(12px, 2.5vw, 32px);
+  color: #191919;
+}
+.wkBar,
+.wkFoot {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.wkBar h2,
+.wkBar > strong:first-child,
+.wkFoot small {
+  margin: 0 auto 0 0;
+}
+.wkBar {
+  margin: 10px 0 18px;
+}
+.wkBar details {
+  position: relative;
+}
+.wkBar details div {
+  position: absolute;
+  right: 0;
+  background: white;
+  z-index: 4;
+  box-shadow: 0 4px 20px #0002;
+  padding: 10px;
+  border-radius: 14px;
+}
+.wkBar button:not(.dark) {
+  background: #f3f3f3;
+}
+.wkSheet {
+  overflow: auto;
+}
+.wkSheet table {
+  width: 100%;
+  min-width: 650px;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.wkSheet th,
+.wkSheet td {
+  font-size: 21px;
+  padding: 0;
+  text-align: center;
+  border: 0;
+  border-bottom: 1px solid #ddd;
+  background: white;
+  color: inherit;
+  vertical-align: middle;
+}
+.wkSheet th:first-child {
+  position: sticky;
+  left: 0;
+  width: 60px;
+  z-index: 1;
+}
+.wkSheet thead th:first-child {
+  font-size: 14px;
+}
+.wkSheet thead th {
+  padding: 10px 0;
+  border-bottom: 2px solid #191919;
+}
+.wkSheet small,
+.wkEdit small,
+.wkFoot small {
+  display: block;
+  font-size: 14px;
+  color: #676767;
+  font-weight: 400;
+}
+.wkSheet b {
+  display: inline-block;
+  margin-top: 7px;
+}
+.wkSheet .wkNow small {
+  background: #191919;
+  color: white;
+  width: fit-content;
+  margin: auto;
+  padding: 4px 10px;
+  border-radius: 20px;
+}
+.wkSheet td {
+  border-left: 1px solid #eee;
+  height: 92px;
+  overflow-wrap: anywhere;
+}
+.wkSheet td button {
+  width: 100%;
+  min-height: 92px;
+  flex-direction: column;
+  gap: 3px;
+  white-space: normal;
+  font-size: inherit;
+  font-weight: 550;
+  color: inherit;
+}
+.wkSheet td span {
+  display: block;
+}
+.wkSheet td button:hover,
+.wkSheet td.wkOff,
+.wkPick:hover {
+  background: #f5f5f5;
+}
+.wkSheet .changeDay {
+  display: inline-flex;
+  font-size: 12px;
+  margin-left: 4px;
+  padding: 4px;
+  vertical-align: middle;
+}
+.wkFoot {
+  justify-content: space-between;
+  padding-top: 18px;
+  line-height: 1.8;
+}
+.wkFoot small {
+  margin: 0 0 0 auto;
+}
+.wkEdit {
+  border: 0;
+  border-radius: 24px;
+  width: min(540px, 96vw);
+  max-width: 96vw;
+  padding: 0 20px 24px;
+  max-height: 90dvh;
+  color: #191919;
+}
+.wkEdit::backdrop {
+  background: #19191955;
+}
+.wkEdit > .wkBar:first-child {
+  position: sticky;
+  top: 0;
+  background: white;
+  padding: 14px 0;
+  border-bottom: 1px solid #ddd;
+  z-index: 2;
+  margin: 0;
+}
+.wkEdit input,
+.wkEdit select {
+  max-width: 100%;
+  min-width: 0;
+  padding: 10px;
+  background: #f3f3f3;
+  border: 0;
+  border-radius: 10px;
+  color: #191919;
+  appearance: auto;
+  font-size: 16px;
+}
+.wkEdit input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  vertical-align: middle;
+  accent-color: black;
+}
+.wkEdit label {
+  white-space: nowrap;
+}
+.wkRow,
+.wkPick {
+  border-bottom: 1px solid #ddd;
+  padding: 14px 0;
+  line-height: 1.65;
+}
+.wkPick {
+  display: block;
+  width: 100%;
+  text-align: left;
+  white-space: normal;
+  border-radius: 0;
+  font-size: 15px;
+}
+.wkRow .wkBar {
+  margin: 4px 0;
+}
+.wkRow details {
+  margin-top: 8px;
+}
+.wkEdit summary {
+  font-size: 14px;
+  font-weight: 600;
+}
+body:has(.wkBoard) :is(header, .planNav, .bottom, footer) {
+  display: none;
+}
+.wkBoard .wkSheet :is(td, th) {
+  font-size: clamp(22px, 2.5vw, 38px);
+}
+.wkBoard .wkFoot {
+  font-size: 21px;
+}
+@media (max-width: 700px) {
+  .wkBar {
+    gap: 5px;
+  }
+  .wkBar h2 {
+    width: 100%;
+    font-size: 21px;
+  }
+  .wkBar button {
+    padding: 9px;
+  }
+  .wkSheet th:first-child {
+    width: 44px;
+  }
+  .wkBar details div {
+    position: fixed;
+    right: 10%;
+    top: 25%;
+  }
+  .wkEdit {
+    padding-inline: 12px;
+  }
+}
+@media print {
+  .wkBar button,
+  .wkBar details,
+  .wkSheet .changeDay,
+  .planNav {
+    display: none !important;
+  }
+  .wkSheet {
+    overflow: visible;
+  }
+  .wkSheet table {
+    min-width: 0;
+  }
+  .wkSheet td button {
+    display: flex !important;
+  }
+  .wk {
+    margin: 0;
+    padding: 0;
+  }
+}

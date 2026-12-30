@@ -1,4 +1,6 @@
 /// <reference path="./css.d.ts" />
+import Week from "./Week";
+import { canRedeem } from "./register";
 import React, { Fragment } from "react";
 import { createRoot } from "react-dom/client";
 import { get, update } from "idb-keyval";
@@ -142,7 +144,8 @@ const root = createRoot(document.getElementById("root")!),
     draft = structuredClone(obj);
     render();
   },
-  save = () => {
+  save = () => persist(true),
+  persist = (refresh) => {
     retainPast(db, today);
     saved = "儲存中";
     const ticket = ++sequence,
@@ -167,7 +170,7 @@ const root = createRoot(document.getElementById("root")!),
       }
       document.querySelector("#saved")?.replaceChildren(saved);
     });
-    open();
+    if (refresh) open();
   };
 function select(value, options, change, icon?: any) {
   return (
@@ -1061,6 +1064,7 @@ function App() {
       const key = JSON.stringify([
         x.grade,
         x.item || x.quick || x.custom,
+        canRedeem(x, lookup(x)),
         ...(page === 5
           ? []
           : [
@@ -1242,9 +1246,7 @@ function App() {
                               <div key={x.id} className="assignment joined">
                                 <strong>
                                   {description(x)}
-                                  {y && types.slice(1, 3).includes(y.kind)
-                                    ? "（免）"
-                                    : ""}
+                                  {y && canRedeem(x, y) ? "（免）" : ""}
                                 </strong>
                                 {rows.map((z) => (
                                   <div key={z.id}>
@@ -1277,8 +1279,7 @@ function App() {
                                   <span>
                                     {version(y.ver)} {y.sub}{" "}
                                     {x.quick ? y.name : "第" + y.num + "回"}
-                                    {types.slice(1, 3).includes(y.kind) &&
-                                      "（免）"}
+                                    {canRedeem(x, y) && "（免）"}
                                     <br />
                                     <small>
                                       {x.quick
@@ -1406,7 +1407,7 @@ function App() {
                         <>
                           {boardSubjects.length > 1 ? y.sub + "　" : ""}
                           {y.ver}　{x.quick ? y.name : "第" + y.num + "回"}
-                          {types.slice(1, 3).includes(y.kind) ? "（免）" : ""}
+                          {canRedeem(x, y) ? "（免）" : ""}
                           {y.from && "　P." + y.from + "–" + y.to}
                         </>
                       ) : (
@@ -1424,6 +1425,13 @@ function App() {
   function remove(b, x?) {
     let ids = x ? [x.id] : b.items.map((a) => a.id),
       linked = t.plans.filter((a) => ids.includes(a.item));
+    if (
+      t.plans.some(
+        (a) =>
+          !linked.includes(a) && a.personal?.some((e) => ids.includes(e.item)),
+      )
+    )
+      return alert("個別任務仍在使用這回評量，請先調整每週計畫。");
     if (
       !confirm(
         "刪除" +
@@ -1701,12 +1709,12 @@ function App() {
       </>
     );
   }
-  function changeSubject(d) {
+  function changeSubject(d, cycle = p) {
     return (
       <button
         className="changeDay"
         title={md(d) + " 更改科目"}
-        onClick={() => open("更改單日科目", { d })}
+        onClick={() => open("更改單日科目", { d, cycle })}
       >
         <PencilLine />
         換科
@@ -1722,6 +1730,7 @@ function App() {
       const key = JSON.stringify([
         x.grade,
         x.item || x.quick || x.custom,
+        canRedeem(x, lookup(x)),
         !!x.done,
       ]);
       const group = clusters.get(key);
@@ -1865,9 +1874,7 @@ function App() {
                                       ? y.sub + " "
                                       : ""}
                                     {x.quick ? y.name : "第" + y.num + "回"}
-                                    {["一般", "選寫"].includes(y.kind)
-                                      ? "（免）"
-                                      : ""}
+                                    {canRedeem(x, y) ? "（免）" : ""}
                                   </>
                                 ) : (
                                   x.custom
@@ -2391,6 +2398,7 @@ function App() {
     switch (modal) {
       case "更改單日科目": {
         const d = o.d,
+          p = o.cycle,
           current = manualSubject(t, p, d);
         const setSubject = (v) => {
           updateSubject(t, p, d, v || undefined);
@@ -4124,7 +4132,7 @@ function App() {
             {page !== 2 && page !== 3 && (
               <div className="planNav">
                 {tabs(
-                  ["週計畫", "月曆", "學期計畫", "考前規劃"],
+                  ["每週計畫", "月曆", "學期計畫", "考前規劃"],
                   page === 1 ? 0 : page === 0 ? mode + 1 : page === 4 ? 3 : 4,
                   (i) => {
                     page = [1, 0, 0, 4][i];
@@ -4134,7 +4142,56 @@ function App() {
                 )}
               </div>
             )}
-            {semester ? (
+            {page === 1 ? (
+              <Week
+                t={t}
+                date={date}
+                today={today}
+                persist={() => persist(false)}
+                navigate={(d) => {
+                  date = d;
+                  ({ ti, si } = locate(db, d, s.name));
+                  p = phaseAt(db.terms[ti].schools[si], g, d);
+                  render();
+                }}
+                changeSubject={changeSubject}
+                tools={
+                  <>
+                    <button onClick={() => versions()}>教材版本</button>
+                    <button
+                      onClick={() =>
+                        open("匿名名單", {
+                          school: s.id,
+                          grade: g,
+                          subject: "數學",
+                          people: t.roster || [],
+                          defaults: {},
+                          count: 1,
+                          codes: "",
+                          from: today,
+                        })
+                      }
+                    >
+                      匿名名單
+                    </button>
+                    <button onClick={() => batch()}>批次安排</button>
+                    <button
+                      onClick={() =>
+                        open("調整週計畫", {
+                          ids: [],
+                          target: date,
+                          action: "下一個有效日",
+                        })
+                      }
+                    >
+                      調整週計畫
+                    </button>
+                    <button onClick={() => fast(date, g)}>快速安排</button>
+                    <button onClick={() => window.print()}>列印</button>
+                  </>
+                }
+              />
+            ) : semester ? (
               <Semester
                 t={t}
                 p={p}

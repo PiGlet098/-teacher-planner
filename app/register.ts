@@ -7,9 +7,11 @@ export const stages = [
   "已完成",
   "免寫",
   "請假或延期",
+  "不用寫",
 ];
 export const codePattern = /^[A-Z]{0,3}[0-9]{1,6}$/;
-export const closed = (x) => [4, 5].includes(x.state);
+export const closed = (x) => [4, 5, 7].includes(x.state);
+export const canRedeem = (p, y) => y?.kind === "一般" && (p?.redeem ?? true);
 export const tracked = (t, id) =>
   Object.values<any>(t.register || {}).some((x) => x.plan === id && x.changed);
 export const label = (x) => (x.num ? "第" + x.num + "回" : x.name);
@@ -68,7 +70,9 @@ export function collect(t, day) {
   for (const row of Object.values<any>(t.register || {})) {
     if (
       row.changed ||
-      (row.date < day && plans.get(row.plan)?.date === row.date)
+      (!row.weekDerived &&
+        row.date < day &&
+        plans.get(row.plan)?.date === row.date)
     )
       entries.set(row.id, row);
   }
@@ -106,6 +110,30 @@ export function collect(t, day) {
       });
     }
   }
+  for (const row of [...entries.values()]) {
+    const plan = plans.get(row.plan);
+    if (!plan || row.extra) continue;
+    for (const ex of plan.personal || []) {
+      if (ex.person !== row.person) continue;
+      const extra = ex.mode === "extra",
+        id = extra ? row.id + ":" + ex.id : row.id;
+      if (entries.get(id)?.changed) continue;
+      const alt = items.get(ex.item);
+      if (!alt && ex.mode !== "skip") continue;
+      entries.set(id, {
+        ...row,
+        ...(alt ? snapshot(alt) : {}),
+        id,
+        extra,
+        weekDerived: true,
+        originalItem: plan.item,
+        adjustedItem: ex.item,
+        redeem: !!ex.redeem,
+        state: alt ? 0 : 7,
+        changed: undefined,
+      });
+    }
+  }
   const rows = Array.from(entries.values()).map((row) => {
     const latest = items.get(row.adjustedItem || plans.get(row.plan)?.item);
     if (latest) return { ...row, answer: latest.answer };
@@ -133,8 +161,16 @@ export function applyBatch(db, rows, patch, date) {
   const changes = rows.map((row) => {
     const t = db.terms.find((a) => a.id === row.term);
     const value = { ...row, ...patch, changed: date };
-    if (value.state === 5 && !["一般", "選寫"].includes(value.kind))
-      throw Error("必寫評量不可免寫，請取消勾選必寫項目。");
+    if (value.state === 4 && row.state === 3) value.corrected = true;
+    if (value.state !== 4) delete value.corrected;
+    if (
+      value.state === 5 &&
+      !canRedeem(
+        row.weekDerived ? row : t.plans.find((p) => p.id === row.plan),
+        value,
+      )
+    )
+      throw Error("這份評量未開放點數兌換。");
     return { t, id: row.id, value, before: t.register?.[row.id] || null };
   });
   db.lastBatch = changes.map(({ t, id, before }) => ({

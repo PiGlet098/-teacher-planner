@@ -392,7 +392,7 @@ export function Desk({
   const schedule = active.current;
   const subjects = [...new Set(schedule.map(({ y, p }) => y?.sub || p.custom))];
   const outstanding = due.filter((x) => [0, 1].includes(x.state));
-  const expected = due.filter((x) => ![5, 6].includes(x.state));
+  const expected = due.filter((x) => ![5, 6, 7].includes(x.state));
   const focus = queue[2].length ? 2 : queue[1].length ? 1 : 0;
   const total = count(expected);
   const empty = !due.length && schedule.some((x) => x.y);
@@ -626,7 +626,7 @@ function Queue({ db, today, history, save, go, redraw, queue, all }) {
                 ? x.state === 4
                 : work.focus
                   ? JSON.parse(work.focus).includes(x.plan)
-                  : ![5, 6].includes(x.state)),
+                  : ![5, 6, 7].includes(x.state)),
         );
   const groups = grouped(rows);
   const single =
