@@ -120,7 +120,7 @@ for (const [width, height] of [
   for (const [i, v] of [
     "今日",
     "月曆",
-    "段考區間",
+    "學期計畫",
     "週計畫",
     "評量庫",
     "進度",

@@ -1,0 +1,437 @@
+.sp {
+  --line: #e4e4e5;
+  --hint: #656567;
+}
+.spHead,
+.spKey,
+.spSummary div,
+.spTotals div,
+.spTools button {
+  display: flex;
+  align-items: center;
+}
+.spHead {
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 15px;
+}
+.spHead h1 {
+  font-size: 26px;
+  letter-spacing: 0.04em;
+  margin-right: auto;
+}
+.spHead .tabs {
+  background: #fff;
+  padding: 4px;
+}
+.spHead .tabs button {
+  min-width: 70px;
+}
+.spHead .tabs .active {
+  background: #191919;
+  color: white;
+}
+.spHead select,
+.spRange {
+  font-size: 14px;
+  background: white;
+  border-radius: 16px;
+  min-height: 42px;
+  padding: 9px 13px;
+  border: 0;
+}
+.spRange:hover,
+.spTools button:hover {
+  background: #fafafa;
+}
+.spSpread {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(220px, 22vw, 270px);
+  gap: 18px;
+  align-items: start;
+}
+.spSheet,
+.spAside section {
+  background: #fff;
+  border-radius: 24px;
+  overflow: hidden;
+}
+.spSheet {
+  padding: 10px 18px 0;
+}
+.spLine {
+  display: grid;
+  grid-template-columns: 86px repeat(7, minmax(0, 1fr));
+  border-bottom: 1px solid var(--line);
+}
+.spHeader {
+  height: 38px;
+  align-items: center;
+  text-align: center;
+  font-size: 14px;
+  color: var(--hint);
+}
+.spNo,
+.spCell,
+.spOutside {
+  min-width: 0;
+  min-height: clamp(50px, 6.4vh, 69px);
+  border-radius: 0;
+}
+.spNo {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  color: var(--hint);
+  gap: 1px;
+}
+.spNo b {
+  font-size: 14px;
+  letter-spacing: 0.05em;
+  font-variant-numeric: tabular-nums;
+}
+.spNo small {
+  font-size: 11px;
+  letter-spacing: 0;
+  color: #363636;
+  text-align: center;
+}
+.spCell,
+.spOutside {
+  position: relative;
+  border-left: 1px solid var(--line);
+  padding: 0;
+}
+.spCell span,
+.spCell em {
+  position: absolute;
+  font-style: normal;
+  font-size: 12px;
+  line-height: 1.1;
+  color: var(--hint);
+  top: 5px;
+  left: 6px;
+}
+.spCell em {
+  left: auto;
+  right: 5px;
+  font-size: 10px;
+  color: #292929;
+}
+.spCell b {
+  font-size: clamp(22px, 2vw, 29px);
+  line-height: 1.15;
+  margin-top: 9px;
+  font-weight: 600;
+}
+.spOff,
+.spOutside {
+  background: #f7f7f7;
+  color: #858585;
+}
+.spOff b {
+  font-size: 18px;
+  font-weight: 400;
+}
+.spSpecial {
+  background: #f0f0f1;
+}
+.spBoundary {
+  box-shadow: inset 0 2px #191919;
+}
+.spBoundary span {
+  font-weight: 700;
+  color: #191919;
+}
+.spNow span {
+  background: #191919;
+  color: white;
+  border-radius: 7px;
+  padding: 2px 5px;
+  top: 3px;
+}
+.spHand:after {
+  content: "";
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  background: #191919;
+  border-radius: 50%;
+  bottom: 6px;
+  right: 7px;
+}
+.spKey {
+  font-size: 12px;
+  color: var(--hint);
+  padding: 12px 0;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.spAside {
+  display: grid;
+  gap: 16px;
+  position: sticky;
+  top: 12px;
+}
+.spAside section {
+  padding: 20px;
+}
+.spAside h2 {
+  font-size: 19px;
+  margin-bottom: 12px;
+}
+.spSummary div,
+.spTotals div {
+  font-size: 14px;
+  gap: 5px;
+  padding: 4px 0;
+  font-variant-numeric: tabular-nums;
+}
+.spSummary strong,
+.spTotals strong {
+  font-weight: 600;
+  margin-left: auto;
+  font-size: 19px;
+}
+.spSummary {
+  padding: 10px 0;
+  margin-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.spAside small {
+  display: block;
+  color: var(--hint);
+  font-size: 12px;
+}
+.spAside .spTools {
+  padding: 6px 18px;
+}
+.spTools button {
+  width: 100%;
+  padding: 12px 0;
+  justify-content: space-between;
+  font-size: 14px;
+  border-radius: 0;
+}
+.spTools button + button {
+  border-top: 1px solid var(--line);
+}
+.spTools svg {
+  width: 15px;
+}
+.sp fieldset {
+  padding: 0;
+  margin: 10px 0;
+  border: 0;
+  min-width: 0;
+}
+.sp legend {
+  font-size: 14px;
+  color: var(--hint);
+  padding: 0 0 6px;
+}
+.spPair,
+.spChoices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.spPair input {
+  min-width: 0;
+  width: 100%;
+  font-size: 15px;
+  padding: 10px 5px;
+}
+.spChoices {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.spChoices button {
+  padding: 14px 0;
+  background: #f3f3f3;
+}
+.spChoices button[aria-pressed="true"] {
+  background: #191919;
+  color: white;
+}
+.spExam {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.sp form footer {
+  position: sticky;
+  bottom: 0;
+  background: #fff;
+  z-index: 1;
+  flex-wrap: wrap;
+}
+@media (max-width: 940px) {
+  .spSpread {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .spAside {
+    grid-template-columns: 1.4fr 1fr;
+    gap: 12px;
+    position: static;
+  }
+  .spTotals {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 22px;
+  }
+  .spHead h1 {
+    font-size: 22px;
+  }
+  .spHead {
+    gap: 7px;
+  }
+}
+@media (max-width: 650px) {
+  .spHead {
+    margin: 10px 0;
+  }
+  .spHead .tabs button {
+    min-width: 46px;
+  }
+  .spHead .tabs {
+    order: 1;
+  }
+  .spHead .spRange {
+    order: 2;
+  }
+  .spHead select:last-child {
+    order: 3;
+  }
+  .spHead select,
+  .spRange {
+    font-size: 13px;
+    padding: 7px 9px;
+    min-height: 38px;
+  }
+  .spSheet {
+    padding: 4px 5px 0;
+    border-radius: 16px;
+  }
+  .spLine {
+    grid-template-columns: 40px repeat(7, minmax(0, 1fr));
+  }
+  .spHeader {
+    height: 32px;
+    font-size: 12px;
+  }
+  .spNo small {
+    font-size: 10px;
+    line-height: 1.15;
+    max-width: 32px;
+  }
+  .spCell span {
+    font-size: 10px;
+    left: 2px;
+    top: 4px;
+  }
+  .spCell em {
+    font-size: 9px;
+    top: auto;
+    right: 2px;
+    bottom: 1px;
+  }
+  .spCell b {
+    font-size: 19px;
+    margin-top: 7px;
+  }
+  .spCell.spOff b {
+    font-size: 16px;
+  }
+  .spCell.spNow span {
+    padding: 1px 2px;
+  }
+  .spHand:after {
+    left: 2px;
+    bottom: 3px;
+  }
+  .spKey {
+    font-size: 11px;
+    gap: 6px;
+    padding: 9px 2px;
+  }
+  .spAside {
+    grid-template-columns: 1fr;
+  }
+  .spAside .spTools {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 12px;
+  }
+  .spAside .spTools button {
+    border: 0;
+    font-size: 13px;
+  }
+  .spAside section {
+    padding: 14px;
+  }
+  .spSummary,
+  .spAside h2 {
+    margin: 4px 0;
+  }
+  .spPair input {
+    font-size: 13px;
+    padding: 8px 2px;
+  }
+}
+.spHead .select select {
+  padding-left: 38px;
+  padding-right: 34px;
+}
+.spCell,
+.spTools button {
+  scroll-margin-block: 10px 108px;
+}
+@media (min-width: 941px) {
+  body:has(.sp) header .wrap {
+    padding: 15px 0 12px;
+  }
+  main:has(.sp) .planNav {
+    margin-bottom: 12px;
+  }
+  .spHead {
+    margin-bottom: 12px;
+  }
+  .spNo,
+  .spCell,
+  .spOutside {
+    min-height: clamp(44px, calc((100vh - 276px) / var(--weeks)), 67px);
+  }
+  .spAside section {
+    padding: 16px 18px;
+  }
+  .spSummary div,
+  .spTotals div {
+    padding: 2px 0;
+  }
+  .spAside .spTools {
+    padding-block: 2px;
+  }
+  .spTools button {
+    padding: 9px 0;
+  }
+}
+@media (max-width: 740px) {
+  .spHead .select select {
+    font-size: 13px;
+    max-width: 174px;
+    padding-left: 31px;
+    padding-right: 24px;
+  }
+  .spHead .select svg {
+    left: 8px;
+    width: 16px;
+  }
+  .spHead .select svg:last-child {
+    left: auto;
+    right: 6px;
+  }
+  .spHead .tabs button {
+    padding: 6px 13px;
+  }
+}

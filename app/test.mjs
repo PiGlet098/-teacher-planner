@@ -30,8 +30,8 @@ let click = async (v) => {
     });
 a.on("dialog", (x) => x.accept());
 await click("月曆");
-await click("段考區間");
-assert.equal(await a.locator(".mini").count(), 3);
+await click("學期計畫");
+assert.equal(await a.locator(".spCell").count(), 64);
 await click("月曆");
 await click("評量庫");
 for (let [name, text] of [
@@ -104,7 +104,7 @@ await has("練習二");
 await click("進度");
 assert.equal(await a.locator("progress").nth(1).getAttribute("value"), "1");
 await click("考前容量與統計");
-assert.equal(await a.locator(".capacity h2").nth(3).innerText(), "0");
+assert.equal(await a.locator(".capacity h2").nth(3).innerText(), "2");
 for (let width of [375, 768, 1024, 1360]) {
   await a.setViewportSize({ width, height: 850 });
   for (let v of ["月曆", "評量庫", "週計畫", "進度"]) {

@@ -94,27 +94,42 @@ export function slot(t, s, g, p, d) {
       sub: "考試",
       label: p && !s.upper && g === grades[3] ? "畢業考" : phases[p] + "考",
     };
-  const club = t.club?.[d];
+  const club = t.club?.[d],
+    type = t.planDates?.[d],
+    makeup = type === "補課日";
   if (club?.type === "停排")
     return { sub: "停排", label: club.label || "安親停排" };
-  let e = s.events[g + d] || s.events[d];
-  if (e && !subjects.includes(e.sub)) return e;
-  if (i > 4 || !start || !end || d < start || d >= end)
+  if (type === "國定假日" || type === "全班放假")
+    return { sub: "休假", label: type };
+  const e = s.events[g + d] || s.events[d];
+  if (e && !subjects.includes(e.sub) && !(makeup && e.sub === "休假")) return e;
+  const manual = manualSubject(t, p, d);
+  const b = planBounds(t, p, g);
+  const inCycle = b.from && b.to && d >= b.from && d <= b.to;
+  if (
+    (i > 4 && !makeup && manual == null) ||
+    (!inCycle && (!start || !end || d < start || d >= end))
+  )
     return { label: s.activities?.[d] || club?.label };
-  const label = [s.activities?.[d], club?.label || club?.type]
+  if (s.courses[i] && !makeup && club?.type !== "營業" && !e)
+    return { sub: "停排", label: s.courses[i] };
+  const special = inCycle ? planDay(t, p, g, d, b) : null;
+  const sub =
+    manual ??
+    (e && subjects.includes(e.sub) ? e.sub : (special?.sub ?? t.schedule[i]));
+  const label = [
+    s.activities?.[d],
+    club?.label || club?.type,
+    makeup ? "補課日" : e?.label || special?.special,
+  ]
     .filter(Boolean)
     .join(" · ");
-  if (e) return { ...e, label: [e.label, label].filter(Boolean).join(" · ") };
-  const planned = t.daySubjects?.[d] || t.schedule[i];
-  if (club?.type === "營業") return { sub: planned, label };
-  return s.courses[i]
-    ? { sub: "停排", label: s.courses[i] }
-    : { sub: planned, label };
+  return { sub: sub || undefined, label };
 }
 export function stats(t, s, g, p, today) {
   let { start, end } = period(s, g, p);
-  let all = range(start, end && add(end, -1)).filter(
-      (d) => wd(d) < 5 && subjects.includes(slot(t, s, g, p, d).sub),
+  let all = range(start, end && add(end, -1)).filter((d) =>
+      [...subjects, "複習"].includes(slot(t, s, g, p, d).sub),
     ),
     left = all.filter((d) => d >= today);
   return {
@@ -305,10 +320,16 @@ export function limit(t, s, g, p, d) {
   return Number(t.limits?.[g]?.[type] ?? defaultLimits[type] ?? 1);
 }
 export function nextDate(t, s, x) {
+  const b = planBounds(t, x.p, x.grade);
   const { end } = period(s, x.grade, x.p);
-  return range(add(x.date, 1), end).find((d) =>
-    subjects.includes(slot(t, s, x.grade, x.p, d).sub),
-  );
+  return range(add(x.date, 1), b.to || end).find((d) => {
+    const day = planDay(t, x.p, x.grade, d, b);
+    return (
+      (!b.from || d >= b.from) &&
+      !day.special &&
+      subjects.includes(slot(t, s, x.grade, x.p, d).sub)
+    );
+  });
 }
 export function rank(x, s, p, plans) {
   const note = s.notes[x.grade + p + x.sub] || "";
@@ -321,4 +342,150 @@ export function rank(x, s, p, plans) {
   return (
     (status(plans, x.id) ? 10 : 0) + types.indexOf(x.kind) * 2 + (match ? 0 : 1)
   );
+}
+
+// Class-wide calendar. School exam dates and closures remain in the original school records.
+export const planSubjects = [
+  "國語",
+  "數學",
+  "社會",
+  "自然",
+  "閱讀",
+  "彈性",
+  "複習",
+];
+export function examIndex(sc, g, p) {
+  return p ? (!sc.upper && g === grades[3] ? 5 : 3) : 1;
+}
+export function planBounds(t, p, g) {
+  const base = t.cycles?.[p] || {};
+  const config =
+    p === 1 && g === grades[3] && !t.schools[0].upper
+      ? { ...base.six, week: base.week }
+      : base;
+  const records = t.schools.map((sc) => period(sc, g, p));
+  const dates = (xs: string[]) => xs.filter(Boolean).sort();
+  const opening = dates(t.schools.map((sc) => sc.dates[0]))[0];
+  const afterMid = dates(t.schools.map((sc) => sc.dates[2] || sc.dates[1])).at(
+    -1,
+  );
+  const explicit = dates(
+    t.schools.map((sc) =>
+      g === grades[3] && !sc.upper ? sc.dates[8] || sc.dates[7] : sc.dates[7],
+    ),
+  )[0];
+  const firstExam = dates(records.map((r) => r.end))[0];
+  const from =
+    config.from ||
+    (p ? explicit || (afterMid && add(afterMid, 1)) : opening) ||
+    "";
+  const to =
+    config.to || dates(records.map((r) => r.last || r.end)).at(-1) || "";
+  const anchor =
+    firstExam && firstExam >= from && firstExam <= to ? firstExam : to;
+  const intro =
+    config.intro ??
+    (!p && opening ? [opening, add(monday(opening), 6)] : ["", ""]);
+  const review =
+    config.review ?? (anchor ? [add(anchor, -7), add(anchor, -1)] : ["", ""]);
+  return { from, to, intro, review, config, firstExam };
+}
+export function cycleFor(t, p, write = false) {
+  if (write) {
+    t.cycles ??= {};
+    t.cycles[p] ??= {};
+    t.cycles[p].days ??= {};
+  }
+  return t.cycles?.[p] || {};
+}
+export function manualSubject(t, p, d) {
+  const days = cycleFor(t, p).days;
+  return days && Object.hasOwn(days, d) ? days[d] : t.daySubjects?.[d];
+}
+export function setSubject(t, p, d, v) {
+  const c = cycleFor(t, p, true);
+  if (v === undefined) {
+    if (t.daySubjects?.[d]) c.days[d] = null;
+    else delete c.days[d];
+  } else c.days[d] = v;
+}
+export function planDay(t, p, g, d, b = planBounds(t, p, g)) {
+  const day = wd(d),
+    type = t.planDates?.[d],
+    makeup = type === "補課日";
+  const exams: string[] = [],
+    breaks: string[] = [],
+    notes: string[] = [];
+  const manual = manualSubject(t, p, d);
+  const includes = ([a, z]) => !!a && a <= d && d <= z;
+  const special = includes(b.review)
+    ? "考前複習週"
+    : includes(b.intro)
+      ? "閱讀・預習週"
+      : "";
+  for (const sc of t.schools) {
+    for (const n of [1, examIndex(sc, g, 1)]) {
+      const f = sc.dates[n],
+        l = sc.dates[n + 1] || f;
+      if (f && f <= d && d <= l) {
+        exams.push(sc.name);
+        notes.push(
+          sc.name + " " + (n === 1 ? "期中考" : n === 5 ? "畢業考" : "期末考"),
+        );
+      }
+    }
+    const event = sc.events[g + d] || sc.events[d];
+    if (event && ["休假", "停排", "休息日"].includes(event.sub)) {
+      breaks.push(sc.name);
+      notes.push(sc.name + " " + (event.label || event.sub));
+    }
+  }
+  const closed =
+    type === "國定假日" ||
+    type === "全班放假" ||
+    t.club?.[d]?.type === "停排" ||
+    (!makeup && breaks.length === t.schools.length);
+  const weekend = day > 4 && !makeup;
+  const exam = new Set(exams).size === t.schools.length;
+  const defaults = b.config.week || t.schedule;
+  const ordinary = day < 5 ? defaults[day] : "彈性";
+  const defaultSub =
+    special === "考前複習週" ? "複習" : special ? "閱讀" : ordinary;
+  const sub = closed
+    ? "休假"
+    : exam && !manual
+      ? "考試"
+      : (manual ?? (weekend ? "" : defaultSub));
+  return {
+    d,
+    sub,
+    exams,
+    breaks,
+    notes,
+    manual,
+    closed,
+    special: manual == null && !closed && !weekend && !exam ? special : "",
+    type,
+    weekend,
+    makeup,
+    open: !closed && (!weekend || !!manual) && sub !== "考試",
+  };
+}
+export function semesterStats(t, p, g) {
+  const b = planBounds(t, p, g),
+    days = range(b.from, b.to).map((d) => planDay(t, p, g, d, b));
+  const counts = Object.fromEntries(
+    planSubjects.map((v) => [
+      v,
+      days.filter((x) => x.open && x.sub === v).length,
+    ]),
+  );
+  return {
+    ...b,
+    days,
+    counts,
+    ordinary: planSubjects.slice(0, 4).reduce((n, k) => n + counts[k], 0),
+    unassigned: days.filter((x) => x.open && (!x.sub || x.sub === "彈性"))
+      .length,
+  };
 }

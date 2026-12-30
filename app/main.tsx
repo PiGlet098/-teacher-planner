@@ -56,6 +56,14 @@ import {
 } from "./model";
 import "./style.css";
 import "./desk.css";
+import { Semester } from "./Semester";
+import {
+  planBounds,
+  planDay,
+  cycleFor,
+  manualSubject,
+  setSubject as updateSubject,
+} from "./model";
 import { Desk, work, resetDesk, Roster, saveRoster, answerLink } from "./desk";
 import { tracked, validRegister, retainPast } from "./register";
 import {
@@ -197,7 +205,7 @@ function badge(v) {
         title={v}
         className={"tag c" + [...subjects, "休假", "考試", "停排"].indexOf(v)}
       >
-        {v[0]}
+        {v === "複習" ? "複" : v[0]}
       </b>
     )
   );
@@ -301,6 +309,7 @@ window.addEventListener("beforeunload", (e) => {
   }
 });
 function App() {
+  const semester = page === 0 && mode === 1;
   let t = db.terms[ti],
     s = t.schools[si],
     { start, end, last } = period(s, g, p),
@@ -320,7 +329,20 @@ function App() {
           : start || s.dates[0] || today;
   let { all, left, count } = stats(t, s, g, p, today),
     days = range(monday(date), add(monday(date), 4)),
-    sub = (d) => slot(t, s, g, p, d),
+    sub = (d) => {
+      if (page === 1 && everyone) {
+        const grade = wGrade === "全部年級" ? g : wGrade;
+        const b = planBounds(t, p, grade);
+        if (d >= b.from && b.from && d <= b.to) {
+          const day = planDay(t, p, grade, d, b);
+          return {
+            sub: day.sub || undefined,
+            label: day.special || day.type || "",
+          };
+        }
+      }
+      return slot(t, s, g, p, d);
+    },
     books = t.books,
     items = books.flatMap((b) =>
       b.items.map((x) => ({ ...b, ...x, book: b.id })),
@@ -1786,7 +1808,9 @@ function App() {
           <section className="paper daySheet">
             <div className="paperHead">
               <div className="row">
-                <h2>今日{(t.daySubjects?.[today] && fixed.sub) || subject}</h2>
+                <h2>
+                  今日{(manualSubject(t, p, today) && fixed.sub) || subject}
+                </h2>
                 {wd(today) < 5 && changeSubject(today)}
               </div>
               <button
@@ -1802,7 +1826,7 @@ function App() {
                 黑板模式
               </button>
             </div>
-            {t.daySubjects?.[today] &&
+            {manualSubject(t, p, today) &&
               rows.length > 0 &&
               subject !== fixed.sub && (
                 <small>
@@ -2064,7 +2088,7 @@ function App() {
                       <small>{week[wd(d)]}</small>
                       <Stamp
                         subject={
-                          (t.daySubjects?.[d] && preview.sub) ||
+                          (manualSubject(t, p, d) && preview.sub) ||
                           (v.length > 1 ? "多科" : v[0] || preview.sub || "休")
                         }
                       />
@@ -2367,12 +2391,9 @@ function App() {
     switch (modal) {
       case "更改單日科目": {
         const d = o.d,
-          current = t.daySubjects?.[d];
+          current = manualSubject(t, p, d);
         const setSubject = (v) => {
-          if (v) {
-            t.daySubjects ??= {};
-            t.daySubjects[d] = v;
-          } else if (t.daySubjects) delete t.daySubjects[d];
+          updateSubject(t, p, d, v || undefined);
           save();
         };
         body = (
@@ -2385,7 +2406,11 @@ function App() {
                 <button
                   key={v}
                   type="button"
-                  aria-pressed={(current || t.schedule[wd(d)]) === v}
+                  aria-pressed={
+                    (current ??
+                      cycleFor(t, p).week?.[wd(d)] ??
+                      t.schedule[wd(d)]) === v
+                  }
                   onClick={() => setSubject(v)}
                 >
                   <Stamp subject={v} />
@@ -2394,13 +2419,14 @@ function App() {
               ))}
             </div>
             <p>只改這一天。已排評量、各校例外、假日與考試維持原設定。</p>
-            {current && (
+            {current != null && (
               <button
                 type="button"
                 className="outline"
                 onClick={() => setSubject("")}
               >
-                恢復固定課表（{t.schedule[wd(d)]}）
+                恢復固定課表（
+                {cycleFor(t, p).week?.[wd(d)] || t.schedule[wd(d)]}）
               </button>
             )}
           </>
@@ -4098,7 +4124,7 @@ function App() {
             {page !== 2 && page !== 3 && (
               <div className="planNav">
                 {tabs(
-                  ["週計畫", "月曆", "段考區間", "考前規劃"],
+                  ["週計畫", "月曆", "學期計畫", "考前規劃"],
                   page === 1 ? 0 : page === 0 ? mode + 1 : page === 4 ? 3 : 4,
                   (i) => {
                     page = [1, 0, 0, 4][i];
@@ -4108,9 +4134,19 @@ function App() {
                 )}
               </div>
             )}
-            <div className="context">
-              <div className="row">
-                {select(
+            {semester ? (
+              <Semester
+                t={t}
+                p={p}
+                g={g}
+                today={today}
+                save={save}
+                onPhase={changePhase}
+                onGrade={(v) => {
+                  g = v;
+                  render();
+                }}
+                termControl={select(
                   t.name,
                   db.terms.map((a) => a.name),
                   (v) => {
@@ -4122,113 +4158,134 @@ function App() {
                   },
                   <CalendarRange />,
                 )}
-                {select(
-                  across ? "全部學校" : s.name,
-                  [
-                    ...(isWeek ? ["全部學校"] : []),
-                    ...t.schools.map((a) => a.name),
-                  ],
-                  (v) => {
-                    everyone = v === "全部學校";
-                    if (!everyone)
-                      si = t.schools.findIndex((a) => a.name === v);
-                    if (isWeek) render();
-                    else {
-                      if (date === today) p = phaseAt(t.schools[si], g, date);
-                      render();
-                    }
-                  },
-                  <School />,
-                )}
-                {page !== 2 &&
-                  select(
-                    isWeek ? wGrade : g,
-                    isWeek ? ["全部年級", ...grades] : grades,
-                    (v) => {
-                      if (isWeek) {
-                        wGrade = v;
-                        render();
-                        return;
+              />
+            ) : (
+              <>
+                <div className="context">
+                  <div className="row">
+                    {select(
+                      t.name,
+                      db.terms.map((a) => a.name),
+                      (v) => {
+                        ti = db.terms.findIndex((a) => a.name === v);
+                        si = 0;
+                        p = phaseAt(db.terms[ti].schools[0], g, today);
+                        everyone = false;
+                        reset();
+                      },
+                      <CalendarRange />,
+                    )}
+                    {select(
+                      across ? "全部學校" : s.name,
+                      [
+                        ...(isWeek ? ["全部學校"] : []),
+                        ...t.schools.map((a) => a.name),
+                      ],
+                      (v) => {
+                        everyone = v === "全部學校";
+                        if (!everyone)
+                          si = t.schools.findIndex((a) => a.name === v);
+                        if (isWeek) render();
+                        else {
+                          if (date === today)
+                            p = phaseAt(t.schools[si], g, date);
+                          render();
+                        }
+                      },
+                      <School />,
+                    )}
+                    {page !== 2 &&
+                      select(
+                        isWeek ? wGrade : g,
+                        isWeek ? ["全部年級", ...grades] : grades,
+                        (v) => {
+                          if (isWeek) {
+                            wGrade = v;
+                            render();
+                            return;
+                          }
+                          g = v;
+                          localStorage.setItem("planner-grade", g);
+                          render();
+                        },
+                        <GraduationCap />,
+                      )}
+                  </div>
+                  {page !== 2 && tabs(["期中考", "期末考"], p, changePhase)}
+                </div>
+                {page !== 2 && page !== 3 && (
+                  <div className="actionbar">
+                    <button
+                      className="dark"
+                      onClick={() =>
+                        fast(date, isWeek && wGrade !== "全部年級" ? wGrade : g)
                       }
-                      g = v;
-                      localStorage.setItem("planner-grade", g);
-                      render();
-                    },
-                    <GraduationCap />,
-                  )}
-              </div>
-              {page !== 2 && tabs(["期中考", "期末考"], p, changePhase)}
-            </div>
-            {page !== 2 && page !== 3 && (
-              <div className="actionbar">
-                <button
-                  className="dark"
-                  onClick={() =>
-                    fast(date, isWeek && wGrade !== "全部年級" ? wGrade : g)
-                  }
-                >
-                  <Plus />
-                  快速安排
-                </button>
-                <button
-                  className="outline"
-                  onClick={() => {
-                    locateToday();
-                    open();
-                  }}
-                >
-                  回到今天
-                </button>
-                <button
-                  className="outline versionButton"
-                  onClick={() => versions()}
-                >
-                  教材版本
-                </button>
-                {isWeek && (
-                  <>
-                    <button className="outline" onClick={() => batch()}>
-                      批次安排
+                    >
+                      <Plus />
+                      快速安排
                     </button>
                     <button
                       className="outline"
-                      onClick={() =>
-                        open("調整週計畫", {
-                          ids: [],
-                          target: date,
-                          action: "下一個有效日",
-                        })
-                      }
+                      onClick={() => {
+                        locateToday();
+                        open();
+                      }}
                     >
-                      調整週計畫
+                      回到今天
                     </button>
-                  </>
+                    <button
+                      className="outline versionButton"
+                      onClick={() => versions()}
+                    >
+                      教材版本
+                    </button>
+                    {isWeek && (
+                      <>
+                        <button className="outline" onClick={() => batch()}>
+                          批次安排
+                        </button>
+                        <button
+                          className="outline"
+                          onClick={() =>
+                            open("調整週計畫", {
+                              ids: [],
+                              target: date,
+                              action: "下一個有效日",
+                            })
+                          }
+                        >
+                          調整週計畫
+                        </button>
+                      </>
+                    )}
+                  </div>
                 )}
-              </div>
-            )}
-            {page === 0 &&
-              !isWeek &&
-              p === 1 &&
-              !s.dates[1] &&
-              !s.dates[7] &&
-              ready && (
-                <small>
-                  期中考程未定 · 暫從開學計算，可在學期設定指定期末準備起日。
-                </small>
-              )}
-            {page === 4 ? (
-              home()
-            ) : page === 0 ? (
-              calendar
-            ) : page === 1 ? (
-              <>
-                {nav(true)}
-                {weekly()}
+                {page === 0 &&
+                  !isWeek &&
+                  p === 1 &&
+                  !s.dates[1] &&
+                  !s.dates[7] &&
+                  ready && (
+                    <small>
+                      期中考程未定 ·
+                      暫從開學計算，可在學期設定指定期末準備起日。
+                    </small>
+                  )}
+                {page === 4 ? (
+                  home()
+                ) : page === 0 ? (
+                  calendar
+                ) : page === 1 ? (
+                  <>
+                    {nav(true)}
+                    {weekly()}
+                  </>
+                ) : page === 2 ? (
+                  index()
+                ) : (
+                  progress()
+                )}
               </>
-            ) : page === 2 ? (
-              index()
-            ) : (
-              progress()
             )}
           </>
         )}

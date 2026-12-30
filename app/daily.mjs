@@ -9,6 +9,7 @@ import {
   limit,
   phaseAt,
   nextDate,
+  setSubject,
 } from "./model.ts";
 import assert from "node:assert/strict";
 let db = migrate({ terms: [term(undefined, true)] });
@@ -26,6 +27,8 @@ assert.equal(
   "2027-01-04",
 );
 t.club["2027-01-04"] = { type: "停排" };
+assert.equal(nextDate(t, s, { grade: g, p: 1, date: "2026-12-31" }), undefined);
+setSubject(t, 1, "2027-01-05", "社會");
 assert.equal(
   nextDate(t, s, { grade: g, p: 1, date: "2026-12-31" }),
   "2027-01-05",
