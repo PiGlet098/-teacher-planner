@@ -105,10 +105,11 @@ export function slot(t, s, g, p, d) {
     .filter(Boolean)
     .join(" · ");
   if (e) return { ...e, label: [e.label, label].filter(Boolean).join(" · ") };
-  if (club?.type === "營業") return { sub: t.schedule[i], label };
+  const planned = t.daySubjects?.[d] || t.schedule[i];
+  if (club?.type === "營業") return { sub: planned, label };
   return s.courses[i]
     ? { sub: "停排", label: s.courses[i] }
-    : { sub: t.schedule[i], label };
+    : { sub: planned, label };
 }
 export function stats(t, s, g, p, today) {
   let { start, end } = period(s, g, p);

@@ -1127,6 +1127,10 @@ function App() {
               </button>
             ))}
           </div>
+          <div className="mobileSubject">
+            {md(days[Math.min(wd(date), 4)])}{" "}
+            {changeSubject(days[Math.min(wd(date), 4)])}
+          </div>
           <table className="weekly">
             <thead>
               <tr>
@@ -1139,6 +1143,7 @@ function App() {
                     }
                   >
                     {md(d)} 週{week[wd(d)]}　{badge(sub(d).sub)}
+                    {changeSubject(d)}
                     <small>{sub(d).label}</small>
                   </th>
                 ))}
@@ -1651,6 +1656,18 @@ function App() {
       </>
     );
   }
+  function changeSubject(d) {
+    return (
+      <button
+        className="changeDay"
+        title={md(d) + " 更改科目"}
+        onClick={() => open("更改單日科目", { d })}
+      >
+        <PencilLine />
+        換科
+      </button>
+    );
+  }
   function notebook() {
     const rows = t.plans
       .filter((x) => x.date === today)
@@ -1695,7 +1712,10 @@ function App() {
         <div className="spread">
           <section className="paper daySheet">
             <div className="paperHead">
-              <h2>今日{subject}</h2>
+              <div className="row">
+                <h2>今日{(t.daySubjects?.[today] && fixed.sub) || subject}</h2>
+                {wd(today) < 5 && changeSubject(today)}
+              </div>
               <button
                 onClick={() => {
                   everyone = true;
@@ -1709,6 +1729,13 @@ function App() {
                 黑板模式
               </button>
             </div>
+            {t.daySubjects?.[today] &&
+              rows.length > 0 &&
+              subject !== fixed.sub && (
+                <small>
+                  已有安排保留為 {subject}，可用「延後安排」移至下一個有效日。
+                </small>
+              )}
             {rows.length ? (
               <>
                 {grades.map((gr) => {
@@ -1924,7 +1951,8 @@ function App() {
                       <small>{week[wd(d)]}</small>
                       <Stamp
                         subject={
-                          v.length > 1 ? "多科" : v[0] || sub(d).sub || "休"
+                          (t.daySubjects?.[d] && sub(d).sub) ||
+                          (v.length > 1 ? "多科" : v[0] || sub(d).sub || "休")
                         }
                       />
                       <small>{+d.slice(-2)}</small>
@@ -2224,6 +2252,48 @@ function App() {
       submit: any,
       extra: any;
     switch (modal) {
+      case "更改單日科目": {
+        const d = o.d,
+          current = t.daySubjects?.[d];
+        const setSubject = (v) => {
+          if (v) {
+            t.daySubjects ??= {};
+            t.daySubjects[d] = v;
+          } else if (t.daySubjects) delete t.daySubjects[d];
+          save();
+        };
+        body = (
+          <>
+            <p>
+              {md(d)}（週{week[wd(d)]}） · 全班預定科目
+            </p>
+            <div className="subjectGrid">
+              {subjects.map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={(current || t.schedule[wd(d)]) === v}
+                  onClick={() => setSubject(v)}
+                >
+                  <Stamp subject={v} />
+                  {v}
+                </button>
+              ))}
+            </div>
+            <p>只改這一天。已排評量、各校例外、假日與考試維持原設定。</p>
+            {current && (
+              <button
+                type="button"
+                className="outline"
+                onClick={() => setSubject("")}
+              >
+                恢復固定課表（{t.schedule[wd(d)]}）
+              </button>
+            )}
+          </>
+        );
+        break;
+      }
       case "匿名名單":
         body = <Roster t={t} o={o} today={today} redraw={render} />;
         submit = () => {
@@ -3440,6 +3510,14 @@ function App() {
       case "匯入預覽":
         body = (
           <>
+            <p>
+              {t.name} · {rows.length} 回
+            </p>
+            <small>
+              {types
+                .map((v) => v + " " + rows.filter((r) => r.x.kind === v).length)
+                .join("　")}
+            </small>
             {field("匯入方式", o, "action", [
               "只新增，跳過已有回次",
               "新增並更新已有回次",
