@@ -4,6 +4,8 @@ import { createRoot } from "react-dom/client";
 import { get, update } from "idb-keyval";
 import Papa from "papaparse";
 import {
+  ClipboardCheck,
+  History,
   LayoutGrid,
   ArrowUpRight,
   CalendarCheck,
@@ -53,6 +55,9 @@ import {
   readingDay,
 } from "./model";
 import "./style.css";
+import "./desk.css";
+import { Desk, work, resetDesk, Roster, saveRoster, answerLink } from "./desk";
+import { tracked, validRegister, retainPast } from "./register";
 import {
   migrate,
   initTerm,
@@ -85,7 +90,7 @@ let ti = 0,
   si = 0,
   g = grades[0],
   p = 0,
-  page = 4,
+  page = 5,
   mode = 0,
   date = "",
   modal = "",
@@ -126,6 +131,7 @@ const root = createRoot(document.getElementById("root")!),
     render();
   },
   save = () => {
+    retainPast(db, today);
     saved = "儲存中";
     const ticket = ++sequence,
       snapshot = structuredClone(db);
@@ -278,7 +284,7 @@ function refreshDay() {
   if (localDate() !== today && !modal) {
     const follow = date === today;
     today = localDate();
-    if (follow) locateToday();
+    if (follow || page === 5) locateToday();
     render();
   }
 }
@@ -317,7 +323,10 @@ function App() {
     ),
     itemMap = new Map<string, any>(items.map((a) => [a.id, a])),
     lookup = (x) => x.quick || itemMap.get(x.item),
-    isWeek = page === 1 || (page === 0 && mode === 2),
+    isWeek =
+      page === 1 ||
+      (page === 0 && mode === 2) ||
+      (page === 5 && modal === "黑板"),
     across = isWeek && everyone,
     schools = across ? t.schools : [s],
     schoolOf = (x) => t.schools.find((a) => a.id === x.school),
@@ -634,6 +643,18 @@ function App() {
     reset();
   }
   function go(i) {
+    if (i === 5) {
+      locateToday();
+      work.mode = -1;
+      work.focus = "";
+    }
+    if (i === 1 && page === 5) {
+      locateToday();
+      everyone = true;
+      wGrade = "全部年級";
+      wSub = "全部科目";
+      wVer = "全部版本";
+    }
     page = i;
     mode = 0;
     open();
@@ -703,7 +724,9 @@ function App() {
                   (v === "休假" || v === "考試" ? "red " : "") +
                   (today === d ? "today " : "") +
                   (!outside && date === d ? "chosen " : "") +
-                  (v === "停排" ? "closed" : "")
+                  (["停排", "休息日", "訂正日", "補寫日"].includes(v)
+                    ? "closed"
+                    : "")
                 }
                 onClick={() => {
                   date = d;
@@ -810,10 +833,6 @@ function App() {
         ) : (
           nav(mode === 2)
         )}
-        {tabs(["月曆", "段考區間", "週計畫"], mode, (i) => {
-          mode = i;
-          render();
-        })}
       </div>
       {mode === 2 ? (
         weekly()
@@ -911,6 +930,8 @@ function App() {
   }
   function move(rows, next, target) {
     if (!rows.length) return alertFalse("請選取尚未執行的評量");
+    if (rows.some((x) => tracked(t, x.id)))
+      return alertFalse("已有個別登記，請在紀錄中標記延期，保留原日期。");
     const dest = rows.map((x) => (next ? nextDate(t, schoolOf(x), x) : target));
     const i = rows.findIndex(
       (x, i) => x.done || !dest[i] || !allowed(schoolOf(x), x.grade, dest[i]),
@@ -1302,7 +1323,7 @@ function App() {
           <button
             onClick={() => {
               locateToday();
-              page = 1;
+              if (page !== 5) page = 1;
               open("黑板", { date: today });
             }}
           >
@@ -1438,7 +1459,7 @@ function App() {
     return (
       <>
         <div className="toolbar">
-          <h1>評量目錄</h1>
+          <h1>評量庫</h1>
           <div className="row">
             <button className="outline" onClick={() => open("批次匯入與匯出")}>
               <Upload />
@@ -1538,6 +1559,7 @@ function App() {
                   {b.grade}　{b.sub} · {version(b.ver)}　{b.title}
                 </h3>
                 <div className="row">
+                  {answerLink(b.answer)}
                   <button onClick={() => open("教材資料", b)}>修改</button>
                   <button onClick={() => remove(b)}>刪除</button>
                   <button
@@ -1598,7 +1620,9 @@ function App() {
                               />{" "}
                               第{x.num}回
                             </td>
-                            <td>{x.test}</td>
+                            <td>
+                              {x.test} {answerLink(x.answer || b.answer)}
+                            </td>
                             <td>
                               P.{x.from}–{x.to}
                             </td>
@@ -1852,6 +1876,14 @@ function App() {
       submit: any,
       extra: any;
     switch (modal) {
+      case "匿名名單":
+        body = <Roster t={t} o={o} today={today} redraw={render} />;
+        submit = () => {
+          retainPast(db, today);
+          return saveRoster(t, o);
+        };
+        break;
+
       case "教材版本對照": {
         body = (
           <>
@@ -2039,6 +2071,10 @@ function App() {
             </div>
             {field("安排日期", o, "date", "date", true)}
             {field("備註（選填）", q, "note")}
+            <details>
+              <summary>解答連結</summary>
+              {field("解答網址", q, "answer", "url")}
+            </details>
             {prev && !prev.done && (
               <button
                 type="button"
@@ -2056,7 +2092,9 @@ function App() {
           <button
             type="button"
             onClick={() => {
-              if (confirm("取消此筆安排與紀錄？")) {
+              if (
+                confirm("取消此筆安排與班級紀錄？已登記的個別狀態仍會保留。")
+              ) {
                 t.plans = t.plans.filter((x) => x !== prev);
                 save();
               }
@@ -2098,6 +2136,10 @@ function App() {
               ["sub", "ver", "name", "from", "to"].some(
                 (k) => prev.quick[k] !== q[k],
               ));
+          if (changed && tracked(t, prev.id))
+            return alertFalse(
+              "此安排已有個別登記，請從紀錄調整個別回次或延期。",
+            );
           if (
             prev?.done &&
             changed &&
@@ -2312,6 +2354,8 @@ function App() {
           }
           const chosen = rows.filter((x) => o.ids.includes(x.id));
           if (o.action === "取消所選") {
+            if (chosen.some((x) => tracked(t, x.id)))
+              return alertFalse("已登記的評量不能整批取消，請單獨確認。");
             if (
               !chosen.length ||
               !confirm("取消 " + chosen.length + " 筆安排？")
@@ -2352,7 +2396,14 @@ function App() {
                   o,
                   "sub",
                   ready && date >= start && date < end && wd(date) < 5
-                    ? [...subjects, "休假", "停排"]
+                    ? [
+                        ...subjects,
+                        "補寫日",
+                        "訂正日",
+                        "休息日",
+                        "休假",
+                        "停排",
+                      ]
                     : ["休假", "停排"],
                 )}
                 {field("活動或原因", o, "label")}
@@ -2601,7 +2652,11 @@ function App() {
           <button
             type="button"
             onClick={() => {
-              if (confirm("取消這筆安排及執行紀錄？")) {
+              if (
+                confirm(
+                  "取消這筆安排及班級執行紀錄？已登記的個別狀態仍會保留。",
+                )
+              ) {
                 t.plans = t.plans.filter((a) => a.id !== o.id);
                 save();
               }
@@ -2620,6 +2675,12 @@ function App() {
           )
             return false;
           if (!y && !o.custom) return false;
+          if (
+            existing &&
+            tracked(t, existing.id) &&
+            (existing.date !== o.date || existing.item !== o.item)
+          )
+            return alertFalse("已有個別登記，請在紀錄調整回次或延期。");
           if (
             existing?.item !== o.item ||
             existing?.date !== o.date ||
@@ -2672,6 +2733,24 @@ function App() {
                 }
               >
                 安親班日程
+              </button>
+              <button
+                type="button"
+                className="outline"
+                onClick={() =>
+                  open("匿名名單", {
+                    school: s.id,
+                    grade: g,
+                    subject: "數學",
+                    people: t.roster || [],
+                    defaults: {},
+                    count: 1,
+                    codes: "",
+                    from: today,
+                  })
+                }
+              >
+                匿名名單
               </button>
               <button
                 type="button"
@@ -2843,6 +2922,14 @@ function App() {
                   ),
               )}
             </div>
+            {field("解答連結（選填，https://）", o, "answer", "url")}
+            {!book &&
+              !b.items.some((x) => x.id === o.id) &&
+              field("同列連續回次", o, "span", [
+                "單回",
+                "連續 2 回",
+                "連續 3 回",
+              ])}
             {book &&
               ["封面", "目錄"].map((v) => (
                 <label key={v}>
@@ -2881,6 +2968,8 @@ function App() {
           </>
         );
         submit = () => {
+          if (o.answer && !answerLink(o.answer))
+            return alertFalse("請使用 http 或 https 連結");
           if (book) {
             if (
               !o.ver ||
@@ -2904,7 +2993,27 @@ function App() {
               return alertFalse("回數重複、欄位空白或頁數有誤");
             let x = b.items.find((a) => a.id === o.id);
             if (x) Object.assign(x, o);
-            else b.items.push(o);
+            else {
+              const { span, ...item } = o;
+              const additions = Array.from(
+                {
+                  length:
+                    span === "連續 3 回" ? 3 : span === "連續 2 回" ? 2 : 1,
+                },
+                (_, i) => ({
+                  ...item,
+                  id: i ? uid() : o.id,
+                  num: String(+o.num + i),
+                }),
+              );
+              if (
+                additions.some((row) =>
+                  b.items.some((x) => +x.num === +row.num),
+                )
+              )
+                return alertFalse("已有相同回數，請確認範圍");
+              b.items.push(...additions);
+            }
           }
         };
         break;
@@ -3105,6 +3214,7 @@ function App() {
                               ),
                           ) &&
                           t.schedule.length === 5 &&
+                          validRegister(t) &&
                           Array.isArray(t.plans) &&
                           t.plans.every(
                             (x) =>
@@ -3135,8 +3245,12 @@ function App() {
                       )
                     ) {
                       const restored = migrate(a);
+                      if (!Array.isArray(restored.lastBatch))
+                        delete restored.lastBatch;
                       db = restored;
-                      ti = si = p = page = mode = 0;
+                      ti = si = p = mode = 0;
+                      page = 5;
+                      resetDesk();
                       locateToday();
                       everyone = false;
                       wGrade = "全部年級";
@@ -3200,34 +3314,27 @@ function App() {
     <>
       <header>
         <div className="wrap">
-          <button className="brand" onClick={() => go(4)}>
+          <button className="brand" onClick={() => go(5)}>
             <img src="./logo.svg" />
             拾頁<span>備課手帳</span>
           </button>
           <nav>
-            {["首頁", "行事曆", "週計畫", "評量目錄", "進度總覽"].map(
-              (v, j) => {
-                const i = [4, 0, 1, 2, 3][j];
-                let Icon = [
-                  LayoutGrid,
-                  CalendarDays,
-                  Columns3,
-                  BookOpen,
-                  ChartNoAxesColumn,
-                ][j];
-                return (
-                  <button
-                    key={v}
-                    aria-current={page === i ? "page" : undefined}
-                    className={page === i ? "current" : ""}
-                    onClick={() => go(i)}
-                  >
-                    <Icon />
-                    {v}
-                  </button>
-                );
-              },
-            )}
+            {["今日", "計畫", "評量庫", "紀錄"].map((v, j) => {
+              const i = [5, 1, 2, 6][j];
+              const active = i === 1 ? [0, 1, 3, 4].includes(page) : page === i;
+              const Icon = [ClipboardCheck, CalendarDays, BookOpen, History][j];
+              return (
+                <button
+                  key={v}
+                  aria-current={active ? "page" : undefined}
+                  className={active ? "current" : ""}
+                  onClick={() => go(i)}
+                >
+                  <Icon />
+                  {v}
+                </button>
+              );
+            })}
           </nav>
           <div className="row tools">
             <button
@@ -3248,125 +3355,162 @@ function App() {
         </div>
       </header>
       <main className={"wrap view" + page}>
-        <div className="context">
-          <div className="row">
-            {select(
-              t.name,
-              db.terms.map((a) => a.name),
-              (v) => {
-                ti = db.terms.findIndex((a) => a.name === v);
-                si = 0;
-                p = phaseAt(db.terms[ti].schools[0], g, today);
-                everyone = false;
-                reset();
-              },
-              <CalendarRange />,
-            )}
-            {select(
-              across ? "全部學校" : s.name,
-              [
-                ...(isWeek ? ["全部學校"] : []),
-                ...t.schools.map((a) => a.name),
-              ],
-              (v) => {
-                everyone = v === "全部學校";
-                if (!everyone) si = t.schools.findIndex((a) => a.name === v);
-                if (isWeek) render();
-                else {
-                  if (date === today) p = phaseAt(t.schools[si], g, date);
-                  render();
-                }
-              },
-              <School />,
-            )}
-            {page !== 2 &&
-              select(
-                isWeek ? wGrade : g,
-                isWeek ? ["全部年級", ...grades] : grades,
-                (v) => {
-                  if (isWeek) {
-                    wGrade = v;
+        {page === 5 || page === 6 ? (
+          <Desk
+            db={db}
+            t={t}
+            today={today}
+            history={page === 6}
+            save={save}
+            open={open}
+            redraw={render}
+            fast={() => fast(today, g)}
+            plan={() => go(1)}
+            board={() => {
+              everyone = true;
+              wGrade = "全部年級";
+              wSub = "全部科目";
+              wVer = "全部版本";
+              open("黑板", { date: today });
+            }}
+          />
+        ) : (
+          <>
+            {page !== 2 && (
+              <div className="planNav">
+                {tabs(
+                  ["週計畫", "月曆", "段考區間", "考前規劃", "進度總覽"],
+                  page === 1 ? 0 : page === 0 ? mode + 1 : page === 4 ? 3 : 4,
+                  (i) => {
+                    page = [1, 0, 0, 4, 3][i];
+                    mode = i === 2 ? 1 : 0;
                     render();
-                    return;
+                  },
+                )}
+              </div>
+            )}
+            <div className="context">
+              <div className="row">
+                {select(
+                  t.name,
+                  db.terms.map((a) => a.name),
+                  (v) => {
+                    ti = db.terms.findIndex((a) => a.name === v);
+                    si = 0;
+                    p = phaseAt(db.terms[ti].schools[0], g, today);
+                    everyone = false;
+                    reset();
+                  },
+                  <CalendarRange />,
+                )}
+                {select(
+                  across ? "全部學校" : s.name,
+                  [
+                    ...(isWeek ? ["全部學校"] : []),
+                    ...t.schools.map((a) => a.name),
+                  ],
+                  (v) => {
+                    everyone = v === "全部學校";
+                    if (!everyone)
+                      si = t.schools.findIndex((a) => a.name === v);
+                    if (isWeek) render();
+                    else {
+                      if (date === today) p = phaseAt(t.schools[si], g, date);
+                      render();
+                    }
+                  },
+                  <School />,
+                )}
+                {page !== 2 &&
+                  select(
+                    isWeek ? wGrade : g,
+                    isWeek ? ["全部年級", ...grades] : grades,
+                    (v) => {
+                      if (isWeek) {
+                        wGrade = v;
+                        render();
+                        return;
+                      }
+                      g = v;
+                      render();
+                    },
+                    <GraduationCap />,
+                  )}
+              </div>
+              {page !== 2 && tabs(["期中考", "期末考"], p, changePhase)}
+            </div>
+            {page !== 2 && (
+              <div className="actionbar">
+                <button
+                  className="dark"
+                  onClick={() =>
+                    fast(date, isWeek && wGrade !== "全部年級" ? wGrade : g)
                   }
-                  g = v;
-                  render();
-                },
-                <GraduationCap />,
-              )}
-          </div>
-          {page !== 2 && tabs(["期中考", "期末考"], p, changePhase)}
-        </div>
-        {page !== 2 && (
-          <div className="actionbar">
-            <button
-              className="dark"
-              onClick={() =>
-                fast(date, isWeek && wGrade !== "全部年級" ? wGrade : g)
-              }
-            >
-              <Plus />
-              快速安排
-            </button>
-            <button
-              className="outline"
-              onClick={() => {
-                locateToday();
-                open();
-              }}
-            >
-              回到今天
-            </button>
-            <button
-              className="outline versionButton"
-              onClick={() => versions()}
-            >
-              教材版本
-            </button>
-            {isWeek && (
-              <>
-                <button className="outline" onClick={() => batch()}>
-                  批次安排
+                >
+                  <Plus />
+                  快速安排
                 </button>
                 <button
                   className="outline"
-                  onClick={() =>
-                    open("調整週計畫", {
-                      ids: [],
-                      target: date,
-                      action: "下一個有效日",
-                    })
-                  }
+                  onClick={() => {
+                    locateToday();
+                    open();
+                  }}
                 >
-                  調整週計畫
+                  回到今天
                 </button>
-              </>
+                <button
+                  className="outline versionButton"
+                  onClick={() => versions()}
+                >
+                  教材版本
+                </button>
+                {isWeek && (
+                  <>
+                    <button className="outline" onClick={() => batch()}>
+                      批次安排
+                    </button>
+                    <button
+                      className="outline"
+                      onClick={() =>
+                        open("調整週計畫", {
+                          ids: [],
+                          target: date,
+                          action: "下一個有效日",
+                        })
+                      }
+                    >
+                      調整週計畫
+                    </button>
+                  </>
+                )}
+              </div>
             )}
-          </div>
-        )}
-        {page === 0 &&
-          !isWeek &&
-          p === 1 &&
-          !s.dates[1] &&
-          !s.dates[7] &&
-          ready && (
-            <small>
-              期中考程未定 · 暫從開學計算，可在學期設定指定期末準備起日。
-            </small>
-          )}
-        {page === 4 ? (
-          home()
-        ) : page === 0 ? (
-          calendar
-        ) : page === 1 ? (
-          <>
-            {nav(true)}
-            {weekly()}
+            {page === 0 &&
+              !isWeek &&
+              p === 1 &&
+              !s.dates[1] &&
+              !s.dates[7] &&
+              ready && (
+                <small>
+                  期中考程未定 · 暫從開學計算，可在學期設定指定期末準備起日。
+                </small>
+              )}
+            {page === 4 ? (
+              home()
+            ) : page === 0 ? (
+              calendar
+            ) : page === 1 ? (
+              <>
+                {nav(true)}
+                {weekly()}
+              </>
+            ) : page === 2 ? (
+              index()
+            ) : (
+              progress()
+            )}
           </>
-        ) : page === 2 ? (
-          index()
-        ) : (
-          progress()
         )}
         <div className="bottom">
           {saved === "已自動儲存" && <Check />}

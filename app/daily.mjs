@@ -45,6 +45,8 @@ a.on("dialog", (x) => {
 });
 await a.clock.setFixedTime(new Date("2026-12-30T09:00Z"));
 await a.reload();
+await nav("計畫");
+await click("考前規劃");
 assert.match(await a.locator(".total").innerText(), /未建立目錄/);
 assert.equal(await a.locator(".digits").innerText(), "13天");
 assert.equal(await a.locator(".remaining strong").innerText(), "8");
@@ -57,6 +59,7 @@ for (let [width, height] of [
   await a.setViewportSize({ width, height });
   await a.screenshot({ path: "/tmp/daily" + width + ".png", fullPage: true });
 }
+await nav("今日");
 await click("快速安排");
 await ctrl("年級").selectOption("六年級");
 await ctrl("教材版本").selectOption("翰林");
@@ -65,7 +68,7 @@ await ctrl("起始頁").fill("56");
 await ctrl("結束頁").fill("59");
 await a.locator("form input[type=checkbox]").nth(1).check();
 await click("儲存");
-await nav("週計畫");
+await nav("計畫");
 await school("全部學校");
 assert.equal(await a.locator(".assignment").count(), 2);
 await a.getByLabel("合併相同安排").check();
@@ -94,11 +97,12 @@ assert.equal(await a.locator(".assignment").count(), 0);
 await click("回到今天");
 assert.equal(await a.locator(".assignment.done").count(), 1);
 await a.reload();
+await nav("計畫");
 await click("教材版本");
 await a.getByLabel("關埔國小數學", { exact: true }).selectOption("康軒");
 await a.getByLabel("關東國小數學", { exact: true }).selectOption("翰林");
 await click("儲存");
-await nav("評量目錄");
+await nav("評量庫");
 await click("匯入 / 匯出");
 let data = ["康軒", "翰林"].map((ver) => ({
   grade: "三年級",
@@ -120,7 +124,7 @@ await a.locator("input[type=file]").setInputFiles({
   buffer: Buffer.from(JSON.stringify(data)),
 });
 await click("確認匯入");
-await nav("週計畫");
+await nav("計畫");
 await school("全部學校");
 await click("批次安排");
 for (let i of [2, 3])
@@ -130,10 +134,12 @@ await click("儲存");
 assert.equal(await a.locator(".assignment").count(), 3);
 await a.locator(".weekFilters select").nth(1).selectOption("康軒");
 assert.equal(await a.locator(".assignment").count(), 1);
-await nav("進度總覽");
+await click("進度總覽");
 assert.equal(await a.locator("article progress").count(), 1);
 await a.clock.setFixedTime(new Date("2027-01-15T09:00Z"));
 await a.reload();
+await nav("計畫");
+await click("考前規劃");
 assert.match(await a.locator(".countdown").innerText(), /考試已結束/);
 await browser.close();
 console.log("Daily passed");

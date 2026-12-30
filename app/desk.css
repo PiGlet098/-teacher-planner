@@ -1,0 +1,572 @@
+.view5,
+.view6 {
+  --fine: #e6e6e7;
+  --dim: #646466;
+}
+.spread {
+  display: grid;
+  grid-template-columns: minmax(0, 1.67fr) minmax(335px, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+.paper,
+.stack {
+  border-radius: 28px;
+  background: white;
+  padding: clamp(22px, 2.3vw, 34px);
+  min-width: 0;
+}
+.paperHead,
+.dateLine,
+.headline,
+.paperFoot,
+.scheduleLine,
+.queueEntry,
+.backlog,
+.undo,
+.person,
+.groupTools,
+.startRoster,
+.queueSummary,
+.solution,
+.stack summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.dateLine {
+  padding: 10px 0 24px;
+}
+.dateLine > div {
+  display: flex;
+  align-items: baseline;
+  gap: 17px;
+}
+.folio {
+  font-size: clamp(42px, 4.2vw, 62px);
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: -0.065em;
+}
+.dayWord {
+  font-size: 21px;
+  font-weight: 600;
+}
+.dateLine small,
+.headline span,
+.paperHead small,
+.registerPaper > small,
+.queueSummary {
+  font-size: 14px;
+  color: var(--dim);
+}
+.dateLine .dark {
+  border-radius: 24px;
+  padding: 13px 21px;
+}
+.paperHead {
+  min-height: 40px;
+  margin-bottom: 12px;
+}
+.paperHead button,
+.paperFoot button,
+.backlog,
+.undo button {
+  font-size: 14px;
+}
+.paperHead button {
+  background: var(--soft);
+}
+.paperHead h2 {
+  letter-spacing: 0.02em;
+  font-size: 20px;
+}
+.headline {
+  justify-content: start;
+  padding-bottom: 20px;
+  align-items: baseline;
+}
+.headline strong {
+  font-size: clamp(24px, 2.2vw, 32px);
+  overflow-wrap: anywhere;
+  letter-spacing: 0.02em;
+}
+.headline span {
+  flex: none;
+}
+.tally {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  padding: 18px 0;
+  border-block: 1px solid var(--fine);
+  margin-bottom: 12px;
+}
+.tally button {
+  position: relative;
+  flex-direction: column;
+  gap: 3px;
+  color: var(--dim);
+  font-size: 14px;
+  padding: 7px 0;
+}
+.tally b {
+  font-size: 36px;
+  color: var(--ink);
+  letter-spacing: -0.045em;
+  line-height: 1.15;
+}
+.tally button + button:before {
+  content: "";
+  height: 55%;
+  width: 1px;
+  left: 0;
+  background: var(--fine);
+  position: absolute;
+}
+.quiet {
+  padding: 34px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--dim);
+}
+.quiet > svg {
+  width: 38px;
+  height: 38px;
+  stroke-width: 1.35;
+}
+.quiet button {
+  font-size: 14px;
+  color: var(--ink);
+}
+.paperFoot {
+  padding-top: 14px;
+  border-top: 1px solid var(--fine);
+  margin-top: 12px;
+}
+.paperFoot button {
+  padding-inline: 4px;
+}
+.scheduleLine,
+.queueEntry,
+.backlog,
+.startRoster {
+  width: 100%;
+  text-align: left;
+  white-space: normal;
+}
+.scheduleLine {
+  padding: 14px 4px;
+}
+.scheduleLine + .scheduleLine {
+  border-top: 1px solid var(--fine);
+  border-radius: 0;
+}
+.scheduleLine .stamp,
+.stack .stamp {
+  width: 43px;
+}
+.scheduleLine .stamp b,
+.stack .stamp b {
+  font-size: 16px;
+}
+.scheduleLine > span:nth-child(2),
+.queueEntry > span,
+.stack summary > span:nth-child(2),
+.startRoster span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.scheduleLine > span:nth-child(3) {
+  font-size: 14px;
+}
+.scheduleLine small,
+.stack small,
+.queueEntry span small,
+.startRoster small {
+  display: block;
+  font-size: 13px;
+  color: var(--dim);
+  margin-top: 4px;
+}
+.queueEntry {
+  padding: 19px 15px;
+  margin: 6px 0;
+  border-radius: 18px;
+  gap: 10px;
+}
+.queueEntry > svg:first-child {
+  width: 26px;
+  height: 26px;
+  margin-right: 6px;
+  stroke-width: 1.55;
+}
+.queueEntry span,
+.startRoster span {
+  font-size: 17px;
+  font-weight: 600;
+}
+.queueEntry span small,
+.startRoster small {
+  font-weight: 400;
+}
+.queueEntry b {
+  font-size: 28px;
+  letter-spacing: -0.06em;
+}
+.queueEntry.ink,
+.queueEntry.ink:hover {
+  background: var(--ink);
+  color: white;
+}
+.queueEntry.ink small {
+  color: #ddd;
+}
+.backlog {
+  border-top: 1px solid var(--fine);
+  border-radius: 0;
+  padding: 18px 6px 4px;
+}
+.backlog b {
+  margin-left: auto;
+}
+.startRoster {
+  background: var(--soft);
+  padding: 17px;
+  margin-top: 20px;
+  border-radius: 18px;
+}
+.startRoster span {
+  font-size: 15px;
+}
+.person {
+  display: grid;
+  grid-template-columns: 1fr 1.8fr auto;
+}
+.undo {
+  font-size: 14px;
+  margin: 16px 0;
+  padding: 5px 14px;
+  background: #fff;
+  border-radius: 15px;
+  border-left: 4px solid var(--ink);
+}
+.queueSummary {
+  margin: 18px 0;
+}
+.queueView .tabs {
+  width: fit-content;
+}
+.stack {
+  margin: 12px 0;
+  padding: 18px 24px;
+}
+.stack summary {
+  list-style: none;
+}
+.stack summary::-webkit-details-marker {
+  display: none;
+}
+.stack[open] summary > svg {
+  transform: rotate(90deg);
+}
+.stack summary > b {
+  white-space: nowrap;
+}
+.groupTools {
+  margin: 12px 0;
+}
+.groupTools button {
+  padding: 7px 13px;
+}
+.solution {
+  font-size: 14px;
+  color: inherit;
+  display: inline-flex;
+  gap: 5px;
+  padding: 6px 8px;
+}
+.solution svg {
+  width: 15px;
+}
+.codeGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 7px;
+}
+.code {
+  background: var(--soft);
+  padding: 14px 10px;
+  text-align: left;
+  white-space: normal;
+  justify-content: start;
+  font-size: 14px;
+}
+.code strong {
+  font-size: 17px;
+}
+.tick {
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  border: 1px solid #bcbcbc;
+  flex: none;
+}
+.code[aria-pressed="true"] {
+  background: var(--ink);
+  color: white;
+}
+.code[aria-pressed="true"] small {
+  color: var(--track);
+}
+.batchBar {
+  position: sticky;
+  bottom: 12px;
+  padding: 14px 20px;
+  background: white;
+  border: 1px solid var(--track);
+  box-shadow: 0 4px 20px #0001;
+  border-radius: 22px;
+  z-index: 2;
+  max-height: 46dvh;
+  overflow: auto;
+}
+.batchBar .row {
+  gap: 6px;
+}
+.batchBar strong {
+  margin-right: auto;
+}
+.batchBar button {
+  font-size: 14px;
+}
+.replacement {
+  margin-top: 12px;
+}
+.queueView .filters select {
+  font-size: 14px;
+  flex: 1;
+  min-width: 100px;
+}
+.planNav {
+  margin-bottom: 18px;
+}
+.planNav .tabs {
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  border-bottom: 1px solid #ceced1;
+  padding: 0;
+  gap: 24px;
+}
+.planNav .tabs button {
+  border-radius: 0;
+  padding: 9px 2px 13px;
+  border-bottom: 3px solid transparent;
+}
+.planNav .tabs .active {
+  border-color: var(--ink);
+  color: var(--ink);
+  background: transparent;
+}
+@media (max-width: 940px) {
+  .spread {
+    grid-template-columns: minmax(0, 1.44fr) minmax(278px, 1fr);
+    gap: 14px;
+  }
+  .paper {
+    padding: 18px;
+  }
+  .queueEntry {
+    padding: 16px 8px;
+    gap: 7px;
+  }
+  .queueEntry > svg:first-child {
+    margin: 0;
+    width: 21px;
+  }
+  .queueEntry span {
+    font-size: 16px;
+  }
+  .queueEntry span small {
+    font-size: 12px;
+  }
+}
+@media (max-width: 740px) {
+  .spread {
+    display: flex;
+    flex-direction: column;
+  }
+  .paper {
+    width: 100%;
+    border-radius: 22px;
+    padding: 16px;
+  }
+  .dateLine {
+    padding: 9px 0 18px;
+  }
+  .dateLine > div {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 2px 12px;
+  }
+  .dateLine small {
+    grid-column: 1/-1;
+    font-size: 12px;
+  }
+  .dayWord {
+    font-size: 15px;
+  }
+  .folio {
+    font-size: 36px;
+  }
+  .dateLine .dark {
+    padding: 11px 14px;
+  }
+  .paperHead {
+    margin-bottom: 5px;
+  }
+  .paperHead h2 {
+    font-size: 18px;
+  }
+  .headline {
+    padding: 5px 0 13px;
+  }
+  .headline strong {
+    font-size: 21px;
+  }
+  .tally {
+    padding: 10px 0;
+    margin: 0;
+  }
+  .tally b {
+    font-size: 25px;
+  }
+  .tally button {
+    font-size: 12px;
+  }
+  .paperFoot {
+    margin-top: 6px;
+    padding-top: 6px;
+  }
+  .scheduleLine,
+  .queueEntry {
+    padding: 12px 6px;
+    gap: 7px;
+  }
+  .quiet {
+    display: none;
+  }
+  .queueEntry {
+    margin: 0;
+    padding: 12px;
+  }
+  .queueEntry span small {
+    display: inline;
+    margin-left: 9px;
+  }
+  .queueEntry b {
+    font-size: 22px;
+  }
+  .backlog {
+    padding: 13px 6px 3px;
+  }
+  .stack {
+    padding: 13px;
+  }
+  .stack summary {
+    gap: 7px;
+    font-size: 14px;
+  }
+  .stack .stamp,
+  .scheduleLine .stamp {
+    width: 34px;
+  }
+  .codeGrid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .code {
+    padding: 10px 6px;
+    gap: 5px;
+    font-size: 12px;
+  }
+  .code strong {
+    font-size: 14px;
+  }
+  .code small {
+    font-size: 11px;
+  }
+  .tick {
+    width: 15px;
+    height: 15px;
+    border-radius: 4px;
+  }
+  .tick svg {
+    width: 13px;
+    height: 13px;
+  }
+  .batchBar {
+    bottom: calc(80px + env(safe-area-inset-bottom));
+    padding: 10px;
+  }
+  .batchBar button {
+    flex: auto;
+    min-height: 40px;
+    padding: 7px 8px;
+  }
+  .batchBar strong {
+    font-size: 13px;
+  }
+  .steps.tabs {
+    width: 100%;
+  }
+  .steps.tabs button {
+    flex: 1;
+    padding: 6px 2px;
+    font-size: 13px;
+  }
+  .queueView .filters select {
+    font-size: 13px;
+    min-width: 29%;
+    padding: 8px 3px;
+  }
+  .planNav .tabs {
+    gap: 0;
+    justify-content: space-between;
+  }
+  .planNav .tabs button {
+    font-size: 13px;
+  }
+}
+@media (max-width: 400px) {
+  .queueEntry span small {
+    display: block;
+    margin: 1px 0;
+  }
+  .dateLine .dark {
+    font-size: 13px;
+  }
+  .paper {
+    padding: 13px;
+  }
+  .folio {
+    font-size: 31px;
+  }
+  .steps.tabs button {
+    font-size: 12px;
+  }
+}
+@media print {
+  .planNav {
+    display: none;
+  }
+}
+.code,
+.groupTools button {
+  scroll-margin-block: 90px min(48dvh, 300px);
+}

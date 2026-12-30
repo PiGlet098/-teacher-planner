@@ -25,7 +25,7 @@ a.on("dialog", (x) => x.accept());
 
 await a.route("http://localhost:5173/", (route) =>
   route.fulfill({
-    path: process.env.OLD || "/tmp/mono.html",
+    path: process.env.OLD || "/tmp/legacy.html",
     contentType: "text/html;charset=utf-8",
   }),
 );
@@ -92,7 +92,9 @@ await a.route("http://localhost:5173/", (route) =>
 );
 await a.clock.setFixedTime(new Date("2027-03-11T10:09:00Z"));
 await a.reload();
-await a.waitForSelector(".home");
+await a.waitForSelector(".todayDesk");
+await click("計畫");
+await click("考前規劃");
 const migrated = JSON.parse(await backup());
 const old = JSON.parse(before);
 assert.equal(migrated.terms.length, 2);
@@ -116,15 +118,17 @@ for (const [width, height] of [
 ]) {
   await a.setViewportSize({ width, height });
   for (const [i, v] of [
-    "首頁",
-    "行事曆",
+    "今日",
+    "月曆",
     "段考區間",
     "週計畫",
-    "評量目錄",
+    "評量庫",
     "進度總覽",
   ].entries()) {
-    if (i === 2) await click(v);
-    else await a.locator("nav").getByText(v, { exact: true }).click();
+    if ([1, 2, 3, 5].includes(i)) {
+      if (i === 1 || i === 5) await click("計畫");
+      await click(v);
+    } else await a.locator("nav").getByText(v, { exact: true }).click();
     await a.screenshot({
       path: "/tmp/r" + width + "-" + i + ".png",
       fullPage: true,
@@ -135,7 +139,7 @@ for (const [width, height] of [
 }
 console.log("舊版教材、學校日程及紀錄保留，總進度 50%，期末獨立。");
 await a.setViewportSize({ width: 390, height: 844 });
-await a.locator("nav").getByText("週計畫", { exact: true }).click();
+await a.locator("nav").getByText("計畫", { exact: true }).click();
 await a.locator(".phoneDays button").first().click();
 await a.locator("td.mobileActive .assignment").first().waitFor();
 await a.emulateMedia({ media: "print" });
@@ -143,7 +147,9 @@ assert.equal(await a.locator(".weekly thead th:visible").count(), 6);
 await a.emulateMedia({ media: "screen" });
 await a.clock.setFixedTime(new Date("2026-12-07T10:09:00Z"));
 await a.reload();
-await a.waitForSelector(".home");
+await a.waitForSelector(".todayDesk");
+await click("計畫");
+await click("考前規劃");
 for (const width of [375, 390, 1024, 1440]) {
   await a.setViewportSize({ width, height: 900 });
   await a.screenshot({ path: "/tmp/home" + width + ".png" });

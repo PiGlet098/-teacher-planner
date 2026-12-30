@@ -15,7 +15,7 @@ if (!process.env.URL)
 await page.clock.setFixedTime(new Date("2027-03-11T12:00:00Z"));
 await page.goto(process.env.URL || "http://localhost:5173");
 await page.waitForTimeout(800);
-await page.waitForSelector(".home");
+await page.waitForSelector(".todayDesk");
 if (
   !(await page
     .locator("img")
