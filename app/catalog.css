@@ -1,0 +1,149 @@
+.catLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 232px;
+  gap: 22px;
+  align-items: start;
+}
+.catStats {
+  position: sticky;
+  top: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.catStats section {
+  background: #f3f3f3;
+  padding: 16px;
+  border-radius: 18px;
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+.catStats section > div,
+.catStats h3 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 6px 0;
+}
+.catStats section > .catCount {
+  display: grid;
+  grid-template-columns: 1fr 32px 58px;
+}
+.catStats .catCount > *:not(:first-child) {
+  text-align: right;
+}
+.catStats small {
+  font-size: 12px;
+  line-height: 1.6;
+  color: #626262;
+}
+.catStats hr {
+  border: 0;
+  border-top: 1px solid #d8d8da;
+  margin: 12px 0;
+}
+.catStats section p {
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 10px 0 0;
+}
+.catBook {
+  min-width: 0;
+}
+.catBook .toolbar {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.catBook h3 {
+  overflow-wrap: anywhere;
+}
+.catBook summary {
+  padding: 12px 2px;
+  border-top: 1px solid #ddd;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.catBook summary small {
+  margin-left: 12px;
+  color: #666;
+}
+.catBook table {
+  min-width: 0;
+}
+.catBook td,
+.catBook th {
+  padding: 8px 5px;
+  font-size: 13px;
+}
+.catBook td:is(:nth-child(2), :nth-child(6)) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 50px;
+}
+.catBook td button {
+  display: inline-flex;
+  padding: 5px;
+}
+.catBook input {
+  accent-color: #191919;
+}
+.catBook .catalog {
+  margin: 0;
+}
+.view2 .filters {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.view2 .filters input {
+  min-width: 0;
+}
+@media (max-width: 940px) {
+  .catLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .catStats {
+    position: static;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+    gap: 10px;
+  }
+}
+@media (max-width: 700px) {
+  .catBook td {
+    padding: 2px;
+  }
+  .catBook .toolbar .row {
+    flex-wrap: wrap;
+  }
+  .catBook .catalog td:last-child {
+    text-align: right;
+  }
+  .catBook .catalog td:empty {
+    display: none;
+  }
+  .view2 .filters .select {
+    min-width: 125px;
+  }
+}
+.catStats section > .catCount {
+  grid-template-columns: 1fr 30px 52px 42px;
+  font-size: 13px;
+}
+.catStats .catLegend {
+  color: #656565;
+  font-size: 12px;
+}
+.view2 .filters select {
+  max-width: none;
+}
+@media (max-width: 580px) {
+  .view2 .filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .view2 .filters .select:last-of-type,
+  .view2 .filters .dark {
+    grid-column: 1/-1;
+  }
+  .view2 .filters input {
+    width: 100%;
+  }
+}

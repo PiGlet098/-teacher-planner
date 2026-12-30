@@ -546,17 +546,23 @@ export function syncLinks(t) {
         .normalize("NFKC")
         .trim()
         .match(/^(?:第\s*)?([1-9]\d*)\s*回$/)?.[1];
-    const candidates = (
-      index.get(JSON.stringify([p.grade, q.sub, q.ver, n])) || []
-    ).filter(
+    const sameRound =
+      index.get(JSON.stringify([p.grade, q.sub, q.ver, n])) || [];
+    // An existing link survives a correction to catalog page numbers.
+    if (
+      sameRound.some(
+        (x) =>
+          x.id === p.linkedItem && [phases[p.p], "跨階段"].includes(x.phase),
+      )
+    )
+      continue;
+    const candidates = sameRound.filter(
       (x) =>
         [phases[p.p], "跨階段"].includes(x.phase) &&
         (!q.from || Number(q.from) === Number(x.from)) &&
         (!q.to || Number(q.to) === Number(x.to)),
     );
-    const linked =
-      candidates.find((x) => x.id === p.linkedItem) ||
-      (candidates.length === 1 ? candidates[0] : null);
+    const linked = candidates.length === 1 ? candidates[0] : null;
     if (linked) p.linkedItem = linked.id;
     else delete p.linkedItem;
   }

@@ -1,4 +1,16 @@
 /// <reference path="./css.d.ts" />
+import CatalogSummary from "./CatalogSummary";
+import {
+  catalogKinds,
+  categories,
+  category,
+  classify,
+  normalizeKind,
+  roundPattern,
+  orderRounds,
+  groupKey as catalogKey,
+  inPhase,
+} from "./catalog";
 import Week from "./Week";
 import { canRedeem } from "./register";
 import React, { Fragment } from "react";
@@ -110,13 +122,14 @@ let ti = 0,
   date = "",
   modal = "",
   draft: any = {},
-  filter = ["", "", "", "", ""],
+  filter = ["", "", "", "", "", ""],
   selected = new Set(),
   rows: any[] = [],
   saved = "已自動儲存",
   revision = db.revision,
   sequence = 0,
   writes = Promise.resolve();
+const collapsed = new Set<string>();
 let weekOffset = 0;
 function locateToday() {
   weekOffset = 0;
@@ -276,17 +289,19 @@ const keys = [
     subjects.slice(0, 4).concat("閱讀"),
     null,
     null,
-    "number",
+    "text",
     null,
     null,
     null,
     "number",
     "number",
     [...phases, "跨階段"],
-    types,
+    catalogKinds,
   ];
 const record = (x) =>
-  Object.fromEntries(keys.map((k, i) => [headers[i], x[k] || ""]));
+  Object.fromEntries(
+    keys.map((k, i) => [headers[i], k === "kind" ? category(x) : x[k] || ""]),
+  );
 const bookKey = (x) => JSON.stringify(keys.slice(0, 4).map((k) => x[k])),
   valid = (x) =>
     keys.every(
@@ -298,7 +313,9 @@ const bookKey = (x) => JSON.stringify(keys.slice(0, 4).map((k) => x[k])),
             : choices[i] === "number"
               ? /^[1-9]\d*$/.test(x[k])
               : true)),
-    ) && +x.from <= +x.to;
+    ) &&
+    roundPattern.test(x.num) &&
+    +x.from <= +x.to;
 function refreshDay() {
   if (localDate() !== today && !modal) {
     const follow = date === today;
@@ -1441,6 +1458,16 @@ function App() {
         {!plans.some((x) => x.date === draft.date) && "當日尚無安排"}
       </div>
     );
+  function inUse(id) {
+    return (
+      t.plans.some(
+        (a) => assessmentId(a) === id || a.personal?.some((e) => e.item === id),
+      ) ||
+      Object.values<any>(t.register || {}).some(
+        (r) => r.assessment === id || r.adjustedItem === id,
+      )
+    );
+  }
   function remove(b, x?) {
     let ids = x ? [x.id] : b.items.map((a) => a.id),
       linked = t.plans.filter((a) => ids.includes(a.item));
@@ -1452,16 +1479,21 @@ function App() {
     )
       return alert("個別任務仍在使用這回評量，請先調整每週計畫。");
     if (
-      !confirm(
-        "刪除" +
-          (x ? "此回評量" : "整本教材") +
-          "？將一併移除 " +
-          linked.length +
-          " 筆週計畫及執行紀錄。",
+      linked.length ||
+      t.plans.some((a) => ids.includes(a.linkedItem)) ||
+      Object.values<any>(t.register || {}).some(
+        (r) =>
+          ids.includes(r.assessment) ||
+          ids.includes(r.adjustedItem) ||
+          (r.book === b.id && (!x || String(r.num) === String(x.num))),
       )
     )
+      return alert("這份教材仍有排程或登記紀錄，已保留原資料。");
+    if (
+      !confirm("刪除" + (x ? "此回評量" : "整本教材") + "？這項操作無法復原。")
+    )
       return;
-    t.plans = t.plans.filter((a) => !linked.includes(a));
+    ids.forEach((id) => selected.delete(id));
     if (x) b.items = b.items.filter((a) => a !== x);
     else t.books = books.filter((a) => a !== b);
     save();
@@ -1502,6 +1534,7 @@ function App() {
           key = bookKey(x) + x.num,
           b = books.find((a) => bookKey(a) === bookKey(x)),
           old = b?.items.find((y) => y.num === x.num);
+        x.kind = normalizeKind(x.kind);
         let invalid = keys.flatMap((k, i) =>
           i === 12
             ? []
@@ -1511,6 +1544,7 @@ function App() {
               ? [headers[i]]
               : [],
         );
+        if (!roundPattern.test(x.num)) invalid.push("回數");
         if (+x.from > +x.to) invalid.push("起訖頁順序");
         let msg = !valid(x)
           ? "欄位錯誤 · " + invalid.join("、")
@@ -1530,9 +1564,39 @@ function App() {
     }
   }
   function index() {
-    let visible = books.filter((b) =>
-      [b.grade, b.sub, b.ver].every((v, i) => !filter[i] || filter[i] === v),
+    const groups = new Map<string, any[]>();
+    for (const b of books) {
+      if (
+        ![b.grade, b.sub, b.ver].every((v, i) => !filter[i] || filter[i] === v)
+      )
+        continue;
+      const list = b.items
+        .filter(
+          (x) =>
+            inPhase(x, filter[3]) &&
+            (!filter[5] || category(x) === filter[5]) &&
+            keys
+              .map((k) => x[k] || b[k])
+              .join(" ")
+              .includes(filter[4]),
+        )
+        .sort(orderRounds);
+      if (
+        !list.length &&
+        (filter[5] || filter[4] || (filter[3] && b.items.length))
+      )
+        continue;
+      const k = catalogKey(b);
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k)!.push({ b, list });
+    }
+    const visible = [...groups.values()];
+    const shown = new Set(
+      visible.flatMap((group) =>
+        group.flatMap(({ list }) => list.map((x) => x.id)),
+      ),
     );
+    for (const id of selected) if (!shown.has(id)) selected.delete(id);
     return (
       <>
         <div className="toolbar">
@@ -1546,8 +1610,9 @@ function App() {
               className="dark"
               onClick={() =>
                 open("教材資料", {
-                  grade: g,
-                  sub: "國語",
+                  grade: filter[0] || g,
+                  sub: filter[1] || "國語",
+                  ver: filter[2] || "",
                   id: uid(),
                   items: [],
                 })
@@ -1562,7 +1627,9 @@ function App() {
           {[
             grades,
             choices[1],
-            Array.from(new Set(books.map((x) => x.ver))),
+            Array.from(
+              new Set(["康軒", "翰林", "南一", ...books.map((x) => x.ver)]),
+            ),
             choices[10],
           ].map((opts: any, i) => {
             let a = ["所有年級", "所有科目", "所有版本", "所有階段"][i];
@@ -1575,6 +1642,20 @@ function App() {
               </React.Fragment>
             );
           })}
+          {select(
+            filter[5] || "所有分類",
+            [
+              "所有分類",
+              ...categories,
+              ...["選寫", "排除"].filter((v) =>
+                items.some((x) => category(x) === v),
+              ),
+            ],
+            (v) => {
+              filter[5] = v === "所有分類" ? "" : v;
+              render();
+            },
+          )}
           <input
             placeholder="搜尋教材、單元或回數"
             defaultValue={filter[4]}
@@ -1607,124 +1688,137 @@ function App() {
             </button>
           </div>
         )}
-        {visible.map((b) => {
-          let list = b.items
-            .filter(
-              (x) =>
-                (!filter[3] ||
-                  filter[3] === x.phase ||
-                  (filter[3] !== "跨階段" && x.phase === "跨階段")) &&
-                keys
-                  .map((k) => x[k] || b[k])
-                  .join(" ")
-                  .includes(filter[4]),
-            )
-            .sort((a, b) => a.num - b.num);
-          if (
-            !list.length &&
-            (filter[3] ||
-              (filter[4] &&
-                ![b.title, b.ver, b.sub, b.grade]
-                  .join(" ")
-                  .includes(filter[4])))
-          )
-            return null;
-          return (
-            <article key={b.id}>
-              <div className="toolbar">
-                <h3>
-                  {b.grade}　{b.sub} · {version(b.ver)}　{b.title}
-                </h3>
-                <div className="row">
-                  {answerLink(b.answer)}
-                  <button onClick={() => open("教材資料", b)}>修改</button>
-                  <button onClick={() => remove(b)}>刪除</button>
-                  <button
-                    className="outline"
-                    onClick={() =>
-                      open("評量資料", {
-                        book: b.id,
-                        id: uid(),
-                        phase: phases[p],
-                        kind: "必寫",
-                        num: String(
-                          Math.max(0, ...b.items.map((x) => +x.num)) + 1,
-                        ),
-                      })
-                    }
-                  >
-                    <Plus />
-                    新增評量
-                  </button>
-                </div>
-              </div>
-              {Array.from(
-                new Set<string>(list.map((x) => x.unit + "　" + x.name)),
-              ).map((u) => (
-                <div className="scroll catalog" key={u}>
-                  <h4>{u}</h4>
-                  <table>
-                    <thead>
-                      <tr>
-                        {[
-                          "回數",
-                          "評量名稱",
-                          "頁數",
-                          "階段",
-                          "分類",
-                          "備註",
-                          "操作",
-                        ].map((v) => (
-                          <th key={v}>{v}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {list
-                        .filter((x) => x.unit + "　" + x.name === u)
-                        .map((x) => (
-                          <tr key={x.id}>
-                            <td>
-                              <input
-                                type="checkbox"
-                                checked={selected.has(x.id)}
-                                onChange={() => {
-                                  selected.has(x.id)
-                                    ? selected.delete(x.id)
-                                    : selected.add(x.id);
-                                  render();
-                                }}
-                              />{" "}
-                              第{x.num}回
-                            </td>
-                            <td>
-                              {x.test} {answerLink(x.answer || b.answer)}
-                            </td>
-                            <td>
-                              P.{x.from}–{x.to}
-                            </td>
-                            <td>{x.phase}</td>
-                            <td>{priority(x.kind)}</td>
-                            <td>{x.note}</td>
-                            <td>
-                              <button
-                                onClick={() =>
-                                  open("評量資料", { ...x, book: b.id })
-                                }
-                              >
-                                修改
-                              </button>
-                              <button onClick={() => remove(b, x)}>刪除</button>
-                            </td>
-                          </tr>
-                        ))}
-                    </tbody>
-                  </table>
-                </div>
+        {visible.map((group) => (
+          <article className="catLayout" key={catalogKey(group[0].b)}>
+            <div>
+              {group.map(({ b, list }) => (
+                <section className="catBook" key={b.id}>
+                  <div className="toolbar">
+                    <h3>
+                      {b.grade}　{b.sub} · {version(b.ver)}　{b.title}
+                    </h3>
+                    <div className="row">
+                      {answerLink(b.answer)}
+                      <button onClick={() => open("教材資料", b)}>修改</button>
+                      <button onClick={() => remove(b)}>刪除</button>
+                      <button
+                        className="outline"
+                        onClick={() =>
+                          open("評量資料", {
+                            book: b.id,
+                            id: uid(),
+                            phase: filter[3] || phases[p],
+                            kind: "必寫",
+                            num: String(
+                              Math.max(0, ...b.items.map((x) => +x.num || 0)) +
+                                1,
+                            ),
+                          })
+                        }
+                      >
+                        <Plus />
+                        新增評量
+                      </button>
+                    </div>
+                  </div>
+                  {!list.length && <p>尚無評量，請新增或匯入回次。</p>}
+                  {Array.from(
+                    new Set<string>(list.map((x) => x.unit + "　" + x.name)),
+                  ).map((u) => {
+                    const unitKey = JSON.stringify([t.id, b.id, u]),
+                      unitRows = list.filter(
+                        (x) => x.unit + "　" + x.name === u,
+                      );
+                    return (
+                      <details
+                        key={unitKey}
+                        open={!collapsed.has(unitKey)}
+                        onToggle={(e) => {
+                          if (e.currentTarget.open) collapsed.delete(unitKey);
+                          else collapsed.add(unitKey);
+                        }}
+                      >
+                        <summary>
+                          {u}
+                          <small>{unitRows.length} 回</small>
+                        </summary>
+                        <div className="scroll catalog">
+                          <table>
+                            <thead>
+                              <tr>
+                                {[
+                                  "回數",
+                                  "評量名稱",
+                                  "頁數",
+                                  "階段",
+                                  "分類",
+                                  "備註",
+                                  "操作",
+                                ].map((v) => (
+                                  <th key={v}>{v}</th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {unitRows.map((x) => (
+                                <tr key={x.id}>
+                                  <td>
+                                    <input
+                                      aria-label={
+                                        "選取 " + b.title + " " + x.num
+                                      }
+                                      type="checkbox"
+                                      checked={selected.has(x.id)}
+                                      onChange={() => {
+                                        selected.has(x.id)
+                                          ? selected.delete(x.id)
+                                          : selected.add(x.id);
+                                        render();
+                                      }}
+                                    />{" "}
+                                    {/^\d+$/.test(x.num)
+                                      ? "第" + x.num + "回"
+                                      : x.num}
+                                  </td>
+                                  <td>
+                                    {x.test} {answerLink(x.answer || b.answer)}
+                                  </td>
+                                  <td>
+                                    P.{x.from}–{x.to}
+                                  </td>
+                                  <td>{x.phase}</td>
+                                  <td>{category(x).replace("選寫・", "")}</td>
+                                  <td>{x.note}</td>
+                                  <td>
+                                    <button
+                                      onClick={() =>
+                                        open("評量資料", {
+                                          ...x,
+                                          kind: category(x),
+                                          book: b.id,
+                                        })
+                                      }
+                                    >
+                                      修改
+                                    </button>
+                                    <button onClick={() => remove(b, x)}>
+                                      刪除
+                                    </button>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </details>
+                    );
+                  })}
+                </section>
               ))}
-            </article>
-          );
-        })}
+            </div>
+            <CatalogSummary t={t} b={group[0].b} phase={filter[3]} />
+          </article>
+        ))}
       </>
     );
   }
@@ -2294,7 +2388,7 @@ function App() {
               (a, b) =>
                 types.indexOf(a.kind) - types.indexOf(b.kind) ||
                 Number(how(b)) - Number(how(a)) ||
-                a.num - b.num,
+                orderRounds(a, b),
             )[0];
           let { pending, free, gap } = capacity(
             list,
@@ -2576,7 +2670,7 @@ function App() {
               x.ver === o.ver &&
               eligible(x, cycleAt(t, o.grade, o.date)),
           )
-          .sort((a, b) => a.num - b.num);
+          .sort((a, b) => orderRounds(a, b));
         const chosen = list.find((x) => x.id === o.item);
         const change = (k, v) => {
           o[k] = v;
@@ -2911,7 +3005,7 @@ function App() {
               (o.sub === "全部科目" || x.sub === o.sub) &&
               relevant(x).length,
           )
-          .sort((a, b) => score(a) - score(b) || a.num - b.num);
+          .sort((a, b) => score(a) - score(b) || orderRounds(a, b));
         body = (
           <>
             {targets(o)}
@@ -3253,7 +3347,7 @@ function App() {
               !status(own, x.id) &&
               (o.subject === "彈性" || x.sub === o.subject),
           )
-          .sort((a, b) => score(a) - score(b) || a.num - b.num)[0];
+          .sort((a, b) => score(a) - score(b) || orderRounds(a, b))[0];
 
         body = (
           <>
@@ -3658,7 +3752,19 @@ function App() {
                 (k, i) =>
                   i < 4 === book && (
                     <div key={k}>
-                      {field(headers[i], o, k, choices[i] || "text", i !== 12)}
+                      {field(
+                        headers[i],
+                        o,
+                        k,
+                        k === "kind"
+                          ? [
+                              ...categories,
+                              ...(o.kind === "選寫" ? ["選寫"] : []),
+                              "排除",
+                            ]
+                          : choices[i] || "text",
+                        i !== 12,
+                      )}
                     </div>
                   ),
               )}
@@ -3720,12 +3826,16 @@ function App() {
               return alertFalse("教材重複或欄位空白");
             if (
               b &&
-              b.grade !== o.grade &&
-              t.plans.some((x) => b.items.some((y) => y.id === x.item))
+              (b.grade !== o.grade || b.sub !== o.sub || b.ver !== o.ver) &&
+              b.items.some((y) => inUse(y.id))
             )
-              return alertFalse("已有安排，請先取消再更改年級");
+              return alertFalse("已有安排或登記，請保留原年級、科目與版本");
             if (b) Object.assign(b, o);
-            else books.push(o);
+            else {
+              books.push(o);
+              filter.fill("");
+              selected.clear();
+            }
           } else {
             if (
               !valid({ ...b, ...o }) ||
@@ -3733,8 +3843,22 @@ function App() {
             )
               return alertFalse("回數重複、欄位空白或頁數有誤");
             let x = b.items.find((a) => a.id === o.id);
-            if (x) Object.assign(x, o);
-            else {
+            if (!/^\d+$/.test(o.num) && o.span && o.span !== "單回")
+              return alertFalse("編碼回數請逐回輸入或批次匯入");
+            if (
+              x &&
+              inUse(x.id) &&
+              (x.num !== o.num || x.phase !== o.phase || o.kind === "排除")
+            )
+              return alertFalse(
+                "已有安排或登記，請保留原回數與考試階段，且不可排除。",
+              );
+            const label = o.kind;
+            classify(o, label);
+            if (x) {
+              Object.assign(x, o);
+              classify(x, label);
+            } else {
               const { span, ...item } = o;
               const additions = Array.from(
                 {
@@ -3744,12 +3868,12 @@ function App() {
                 (_, i) => ({
                   ...item,
                   id: i ? uid() : o.id,
-                  num: String(+o.num + i),
+                  num: i ? String(+o.num + i) : o.num,
                 }),
               );
               if (
                 additions.some((row) =>
-                  b.items.some((x) => +x.num === +row.num),
+                  b.items.some((x) => String(x.num) === String(row.num)),
                 )
               )
                 return alertFalse("已有相同回數，請確認範圍");
@@ -3760,12 +3884,14 @@ function App() {
         break;
       }
       case "批次分類":
-        body = field("改為", o, "kind", types);
+        body = field("改為", o, "kind", [...categories, "排除"]);
         submit = () => {
+          if (o.kind === "排除" && [...selected].some(inUse))
+            return alertFalse("請先取消勾選已有安排或登記的回次。");
           if (!confirm("確認修改所選分類？")) return false;
           books.forEach((b) =>
             b.items.forEach((x) => {
-              if (selected.has(x.id)) x.kind = o.kind;
+              if (selected.has(x.id)) classify(x, o.kind);
             }),
           );
           selected.clear();
@@ -3774,6 +3900,10 @@ function App() {
       case "批次匯入與匯出":
         body = (
           <>
+            <p>
+              匯入至 {t.name}。分類可填 {categories.join("、")}。回數可填 1 或
+              U3-1。
+            </p>
             <p>
               以年級、科目、課本版本、教材名稱與回數辨識重複。備註可空白，圖片另存於完整備份。
             </p>
@@ -3793,7 +3923,7 @@ function App() {
                               "康軒",
                               "範例教材",
                               "1",
-                              "一",
+                              "U1",
                               "整數",
                               "練習",
                               "1",
@@ -3811,7 +3941,7 @@ function App() {
                 >
                   下載 {f.toUpperCase()} 模板
                 </button>
-                <button onClick={() => output(items, f)}>
+                <button type="button" onClick={() => output(items, f)}>
                   匯出 {f.toUpperCase()}
                 </button>
               </div>
@@ -3834,7 +3964,7 @@ function App() {
               {t.name} · {rows.length} 回
             </p>
             <small>
-              {types
+              {catalogKinds
                 .map((v) => v + " " + rows.filter((r) => r.x.kind === v).length)
                 .join("　")}
             </small>
@@ -3844,6 +3974,14 @@ function App() {
             ])}
             <div className="scroll">
               <table>
+                <thead>
+                  <tr>
+                    <th>檢查結果</th>
+                    {headers.map((h) => (
+                      <th key={h}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
                 <tbody>
                   {rows.map(({ x, msg }, i) => (
                     <tr key={i}>
@@ -3868,6 +4006,21 @@ function App() {
             )
           )
             return alertFalse("請修正後重新匯入");
+          if (
+            o.action.startsWith("新增並") &&
+            rows.some(({ x }) => {
+              const b = books.find((a) => bookKey(a) === bookKey(x)),
+                old = b?.items.find((y) => y.num === x.num);
+              return (
+                old &&
+                inUse(old.id) &&
+                (x.phase !== old.phase || x.kind === "排除")
+              );
+            })
+          )
+            return alertFalse(
+              "已有安排或登記的回次不可更改階段或排除。可改用「只新增」。",
+            );
           if (!confirm(o.action + "，確認匯入至 " + t.name + "？"))
             return false;
           rows.forEach(({ x }) => {
@@ -3878,9 +4031,14 @@ function App() {
               books.push(b);
             }
             let y = b.items.find((y) => y.num === a.num);
-            if (!y) b.items.push({ id: uid(), ...a });
-            else if (o.action.startsWith("新增並")) Object.assign(y, a);
+            if (!y) {
+              y = { id: uid(), ...a };
+              b.items.push(y);
+            } else if (o.action.startsWith("新增並")) Object.assign(y, a);
+            else return;
+            classify(y, a.kind);
           });
+          selected.clear();
           filter.fill("");
         };
         break;
@@ -4247,24 +4405,25 @@ function App() {
                       },
                       <CalendarRange />,
                     )}
-                    {select(
-                      across ? "全部學校" : s.name,
-                      [
-                        ...(isWeek ? ["全部學校"] : []),
-                        ...t.schools.map((a) => a.name),
-                      ],
-                      (v) => {
-                        everyone = v === "全部學校";
-                        if (!everyone)
-                          si = t.schools.findIndex((a) => a.name === v);
-                        if (isWeek) render();
-                        else {
-                          if (date === today) p = cycleAt(t, g, date);
-                          render();
-                        }
-                      },
-                      <School />,
-                    )}
+                    {page !== 2 &&
+                      select(
+                        across ? "全部學校" : s.name,
+                        [
+                          ...(isWeek ? ["全部學校"] : []),
+                          ...t.schools.map((a) => a.name),
+                        ],
+                        (v) => {
+                          everyone = v === "全部學校";
+                          if (!everyone)
+                            si = t.schools.findIndex((a) => a.name === v);
+                          if (isWeek) render();
+                          else {
+                            if (date === today) p = cycleAt(t, g, date);
+                            render();
+                          }
+                        },
+                        <School />,
+                      )}
                     {page !== 2 &&
                       select(
                         isWeek ? wGrade : g,
