@@ -13,7 +13,7 @@ const calc = (plans) =>
   );
 assert.equal(calc([]).gap, 1);
 assert.equal(calc([plan]).gap, 0);
-assert.equal(calc([{ ...plan, date: "past" }]).gap, 1);
+assert.equal(calc([{ ...plan, date: "past" }]).gap, 0);
 assert.equal(
   readingDay("國語", [plan], () => y),
   false,
@@ -38,7 +38,7 @@ b.on("dialog", async (x) => {
   await x.accept();
 });
 for (let tab of [a, b]) {
-  await tab.getByText("計畫", { exact: true }).click();
+  await tab.getByText("學期", { exact: true }).click();
   await tab.getByText("月曆", { exact: true }).click();
   tab.setDefaultTimeout(4000);
   await tab.locator('[title="修改固定課表"]').click();
@@ -53,7 +53,7 @@ for (let tab of [a, b]) {
 }
 assert.match(conflict, /另一個分頁/);
 await a.reload();
-await a.getByText("計畫", { exact: true }).click();
+await a.getByText("學期", { exact: true }).click();
 await a.getByText("月曆", { exact: true }).click();
 await a.locator('[title="修改固定課表"]').click();
 assert.equal(await a.locator("form select").first().inputValue(), "社會");

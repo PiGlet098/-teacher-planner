@@ -83,6 +83,15 @@ async function storage(data) {
     data,
   );
 }
+t.schools[0].versions[grade + sub] = { ver: "南一" };
+t.books[0].items[2].phase = "跨階段";
+t.plans.push({
+  ...t.plans[0],
+  id: "other",
+  item: "康軒3",
+  date: "2027-05-06",
+  p: 1,
+});
 await storage(db);
 const btn = (name) =>
   a.getByRole("button", { name, exact: true }).first().click();
@@ -100,6 +109,7 @@ const pick = (n) =>
     .filter({ hasText: "第" + n + "回" })
     .first();
 assert.match(await pick(2).innerText(), /待訂正/);
+assert.match(await pick(3).innerText(), /期末曾安排/);
 assert.match(await a.locator(".wkPick").first().innerText(), /第3回/);
 await btn("全選");
 assert.match(await pick(4).innerText(), /無對應項目/);
@@ -177,5 +187,29 @@ assert(
   await a.locator(".wkEdit").evaluate((el) => el.scrollWidth <= el.clientWidth),
 );
 await a.screenshot({ path: "/tmp/ed.png" });
+await btn("完成");
+await btn("進度");
+await a.locator(".context select").nth(2).selectOption(grade);
+const bars = a
+  .locator("article")
+  .filter({ hasText: "教材0" })
+  .locator("progress");
+assert.deepEqual(
+  await bars.evaluateAll((xs) => xs.map((x) => [x.value, x.max])),
+  [
+    [1, 2],
+    [1, 1],
+  ],
+);
+await btn("期末考");
+assert.equal(
+  await a
+    .locator("article")
+    .filter({ hasText: "教材0" })
+    .locator("progress")
+    .first()
+    .evaluate((x) => x.value),
+  1,
+);
 console.log("passed");
 await browser.close();

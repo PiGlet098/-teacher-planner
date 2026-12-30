@@ -72,9 +72,12 @@ import {
   migrate,
   initTerm,
   locate,
-  phaseAt,
   limit,
-  applies,
+  syncLinks,
+  assessmentId,
+  versionSchools,
+  schoolVersions,
+  cycleAt,
   courses,
   nextDate,
   rank,
@@ -120,7 +123,7 @@ function locateToday() {
   const name = db.terms[ti]?.schools[si]?.name;
   today = localDate();
   ({ ti, si } = locate(db, today, name));
-  p = phaseAt(db.terms[ti].schools[si], g, today);
+  p = cycleAt(db.terms[ti], g, today);
   date = today;
   mode = 0;
   selected.clear();
@@ -146,6 +149,7 @@ const root = createRoot(document.getElementById("root")!),
   },
   save = () => persist(true),
   persist = (refresh) => {
+    db.terms.forEach(syncLinks);
     retainPast(db, today);
     saved = "儲存中";
     const ticket = ++sequence,
@@ -330,6 +334,10 @@ function App() {
               ),
             )
           : start || s.dates[0] || today;
+  function applies(sc, x, day = date) {
+    const choices = schoolVersions(t, sc, x.grade, x.sub, day);
+    return !choices.length || choices.includes(x.ver);
+  }
   let { all, left, count } = stats(t, s, g, p, today),
     days = range(monday(date), add(monday(date), 4)),
     sub = (d) => {
@@ -359,7 +367,8 @@ function App() {
     across = isWeek && everyone,
     schools = across ? t.schools : [s],
     schoolOf = (x) => t.schools.find((a) => a.id === x.school),
-    bySchool = (a) => t.plans.filter((x) => x.school === a.id && x.p === p),
+    bySchool = (a, cycle = p) =>
+      t.plans.filter((x) => x.school === a.id && x.p === cycle),
     plans = t.plans.filter(
       (x) =>
         (x.p === p || ([5, 7].includes(page) && modal === "黑板")) &&
@@ -370,8 +379,9 @@ function App() {
             (wVer === "全部版本" || lookup(x)?.ver === wVer))),
     ),
     mine = bySchool(s).filter((x) => x.grade === g),
-    quick = mine.filter((x) => x.quick),
-    allowed = (a, gr, d) => subjects.includes(slot(t, a, gr, p, d).sub),
+    quick = mine.filter((x) => x.quick && !x.linkedItem),
+    allowed = (a, gr, d) =>
+      subjects.includes(slot(t, a, gr, cycleAt(t, gr, d), d).sub),
     weekGrades = grades.filter((gr) => wGrade === "全部年級" || wGrade === gr),
     expired = end && today > (last || end),
     inExam = end && today >= end && !expired,
@@ -390,8 +400,8 @@ function App() {
         ))}
       </div>
     ),
-    eligible = (x) =>
-      x.kind !== "排除" && [phases[p], "跨階段"].includes(x.phase),
+    eligible = (x, cycle = p) =>
+      x.kind !== "排除" && [phases[cycle], "跨階段"].includes(x.phase),
     on = (d, gr = g) => plans.filter((x) => x.grade === gr && x.date === d);
   function reset() {
     date = "";
@@ -407,7 +417,7 @@ function App() {
         eligible(x) &&
         types.slice(0, 2).includes(x.kind),
     );
-    const executed = new Set(mine.filter((x) => x.done).map((x) => x.item));
+    const executed = new Set(mine.filter((x) => x.done).map(assessmentId));
     const completed = (xs) => xs.filter((x) => executed.has(x.id)).length;
     const done = completed(list),
       ratio = list.length ? done / list.length : 0;
@@ -929,7 +939,7 @@ function App() {
   }
   function fast(d, gr, chosen?: any) {
     const first = chosen || schools.find((a) => allowed(a, gr, d)) || s;
-    const scheduled = slot(t, first, gr, p, d).sub;
+    const scheduled = slot(t, first, gr, cycleAt(t, gr, d), d).sub;
     const sub =
       courses.includes(wSub) && isWeek
         ? wSub
@@ -937,7 +947,7 @@ function App() {
           ? scheduled
           : "數學";
     if (!chosen && page !== 7) {
-      const version = first.versions[gr + sub]?.ver;
+      const version = schoolVersions(t, first, gr, sub, d)[0];
       open("選回次", {
         grade: gr,
         sub,
@@ -959,7 +969,7 @@ function App() {
       quick: {
         sub,
         ver:
-          first.versions[gr + sub]?.ver ||
+          schoolVersions(t, first, gr, sub, d)[0] ||
           (isWeek && wVer !== "全部版本" ? wVer : "康軒"),
         kind: "必寫",
       },
@@ -989,7 +999,10 @@ function App() {
           rows[i].grade +
           " 沒有可用的目標日，未移動任何安排",
       );
-    rows.forEach((x, i) => (x.date = dest[i]));
+    rows.forEach((x, i) => {
+      x.date = dest[i];
+      x.p = cycleAt(t, x.grade, x.date);
+    });
     date = dest[0];
     return true;
   }
@@ -1010,8 +1023,13 @@ function App() {
                       (sc) => sc.id === o.targets[0],
                     );
                     o.quick.ver =
-                      single.versions[o.grade + o.quick.sub]?.ver ||
-                      o.quick.ver;
+                      schoolVersions(
+                        t,
+                        single,
+                        o.grade,
+                        o.quick.sub,
+                        o.date,
+                      )[0] || o.quick.ver;
                   }
                   render();
                 }}
@@ -1754,7 +1772,7 @@ function App() {
     const jump = (d) => {
       go(1);
       date = d;
-      p = phaseAt(s, g, d);
+      p = cycleAt(t, g, d);
     };
     const dates = t.schools
       .map((sc) => ({ ...period(sc, grades[0], p), sc }))
@@ -2083,7 +2101,7 @@ function App() {
               </div>
               <div>
                 {days.map((d) => {
-                  const preview = slot(t, s, g, phaseAt(s, g, d), d),
+                  const preview = slot(t, s, g, cycleAt(t, g, d), d),
                     a = t.plans.filter((x) => x.date === d),
                     v = [...new Set(a.map((x) => lookup(x)?.sub || x.custom))];
                   return (
@@ -2113,7 +2131,8 @@ function App() {
   }
   function progress() {
     let core = items.filter(
-        (x) => x.grade === g && applies(s, x) && eligible(x),
+        (x) =>
+          x.grade === g && (applies(s, x) || status(mine, x.id)) && eligible(x),
       ),
       how = (x) => status(mine, x.id);
     return (
@@ -2129,13 +2148,16 @@ function App() {
           </button>
         </div>
         <details className="compare">
-          <summary>全部學校 · {g}進度比較</summary>
+          <summary>全部學校 · {g}排程比較</summary>
           {t.schools.map((a, i) => {
             const rows = bySchool(a).filter((x) => x.grade === g),
               cat = items.filter(
-                (y) => eligible(y) && applies(a, y) && y.grade === g,
+                (y) =>
+                  eligible(y) &&
+                  (applies(a, y) || status(rows, y.id)) &&
+                  y.grade === g,
               );
-            const quick = rows.filter((x) => x.quick);
+            const quick = rows.filter((x) => x.quick && !x.linkedItem);
             return (
               <button
                 key={a.id}
@@ -2154,17 +2176,14 @@ function App() {
                           return (
                             k +
                             " " +
-                            f.filter((y) => status(rows, y.id) === 2).length +
+                            f.filter((y) => status(rows, y.id)).length +
                             (k === "選寫" ? " 回" : "/" + f.length)
                           );
                         })
                         .join("　")
                     : "未建立目錄"}
                 </span>
-                <span>
-                  簡易已執行 {quick.filter((x) => x.done).length} 回 · 待執行{" "}
-                  {quick.filter((x) => !x.done).length} 回
-                </span>
+                <span>未連結目錄的快速安排 {quick.length} 筆</span>
                 <ArrowRight />
               </button>
             );
@@ -2223,47 +2242,23 @@ function App() {
             )}
             {core.length > 0 ? (
               <p>
-                目錄已執行 {core.filter((x) => how(x) === 2).length} 回 ·
-                已安排待執行 {core.filter((x) => how(x) === 1).length} 回 ·
+                目錄已安排 {core.filter((x) => how(x) > 0).length} 回 ·
+                其中待執行 {core.filter((x) => how(x) === 1).length} 回 ·
                 未安排必寫{" "}
                 {core.filter((x) => x.kind === "必寫" && !how(x)).length} 回
               </p>
             ) : (
               <p>本階段未建立適用目錄</p>
             )}
-            {quick.length > 0 && (
-              <details open>
-                <summary>
-                  簡易評量 · 已執行 {quick.filter((x) => x.done).length}{" "}
-                  回，待執行 {quick.filter((x) => !x.done).length} 回
-                </summary>
-                {types.slice(0, 3).map((kind) => (
-                  <p key={kind}>
-                    {priority(kind)} · 已執行{" "}
-                    {
-                      quick.filter((x) => x.done && x.quick.kind === kind)
-                        .length
-                    }{" "}
-                    回 · 待執行{" "}
-                    {
-                      quick.filter((x) => !x.done && x.quick.kind === kind)
-                        .length
-                    }{" "}
-                    回
-                  </p>
-                ))}
-              </details>
-            )}
             {core.some((x) => x.kind === "必寫") &&
-              core.every((x) => x.kind !== "必寫" || how(x) === 2) &&
-              quick.every((x) => x.done || x.quick.kind !== "必寫") && (
-                <p className="notice">✓ 本階段核心評量已完成</p>
+              core.every((x) => x.kind !== "必寫" || how(x) > 0) && (
+                <p className="notice">✓ 本階段必寫目錄已全部安排</p>
               )}
           </article>
         </details>
         {quick.length > 0 && (
           <article>
-            <h3>快速安排</h3>
+            <h3>快速安排 · 尚未連結目錄</h3>
             {[
               ...new Set<string>(
                 quick.map((x) => x.quick.sub + " · " + x.quick.ver),
@@ -2272,12 +2267,10 @@ function App() {
               const set = quick
                 .filter((x) => x.quick.sub + " · " + x.quick.ver === k)
                 .sort((a, b) => a.date.localeCompare(b.date));
-              const last = set.filter((x) => x.done).at(-1),
-                next = set.find((x) => !x.done);
               return (
                 <p key={k}>
-                  <b>{k}</b>　上次 {last?.quick.name || "—"}　待執行{" "}
-                  {next?.quick.name || "—"}
+                  <b>{k}</b>　已安排 {set.length} 筆 · 最近{" "}
+                  {set.at(-1)?.quick.name}
                 </p>
               );
             })}
@@ -2292,11 +2285,11 @@ function App() {
           let list = core.filter((x) => x.book === b.id);
           if (!list.length) return null;
           const lastItem = mine
-            .filter((a) => a.done && list.some((x) => a.item === x.id))
+            .filter((a) => list.some((x) => assessmentId(a) === x.id))
             .sort((a, b) => a.date.localeCompare(b.date))
             .at(-1);
           const suggestion = list
-            .filter((x) => how(x) !== 2)
+            .filter((x) => !how(x))
             .sort(
               (a, b) =>
                 types.indexOf(a.kind) - types.indexOf(b.kind) ||
@@ -2318,27 +2311,33 @@ function App() {
                 {g}　{version(b.ver)} {b.sub} · {b.title}
               </h3>
               <p className="lastRound">
-                上次執行　
-                <b>{lastItem ? "第" + lookup(lastItem).num + "回" : "—"}</b>　
+                最近安排　
+                <b>
+                  {lastItem
+                    ? "第" +
+                      list.find((x) => x.id === assessmentId(lastItem))?.num +
+                      "回"
+                    : "—"}
+                </b>
+                　
                 {suggestion
                   ? "下一回建議　第" +
                     suggestion.num +
                     "回 · " +
                     suggestion.kind
-                  : "已無待執行回次"}
+                  : "已無未安排回次"}
               </p>
               <p>
-                剩餘必寫{" "}
-                {list.filter((x) => x.kind === "必寫" && how(x) !== 2).length}{" "}
-                回{" "}
+                未安排必寫{" "}
+                {list.filter((x) => x.kind === "必寫" && !how(x)).length} 回{" "}
                 {ready && " · 剩餘固定" + b.sub + "日 " + count(b.sub) + " 天"}
               </p>
               {types.slice(0, 3).map((v, i) => {
                 let a = list.filter((x) => x.kind === v),
-                  n = a.filter((x) => how(x) === 2).length;
+                  n = a.filter((x) => how(x) > 0).length;
                 return (
                   <p key={v}>
-                    {v}已執行　{n}
+                    {v}已安排　{n}
                     {i !== 2 && a.length > 0 && (
                       <>
                         {" "}
@@ -2371,7 +2370,7 @@ function App() {
                     .join("、") || "無"}
                 </p>
                 <p>
-                  已安排待執行　
+                  其中待執行　
                   {list
                     .filter((x) => how(x) === 1)
                     .map((x) => "第" + x.num + "回")
@@ -2445,6 +2444,7 @@ function App() {
       case "匿名名單":
         body = <Roster t={t} o={o} today={today} redraw={render} />;
         submit = () => {
+          db.terms.forEach(syncLinks);
           retainPast(db, today);
           return saveRoster(t, o);
         };
@@ -2574,7 +2574,7 @@ function App() {
               x.grade === o.grade &&
               x.sub === o.sub &&
               x.ver === o.ver &&
-              eligible(x),
+              eligible(x, cycleAt(t, o.grade, o.date)),
           )
           .sort((a, b) => a.num - b.num);
         const chosen = list.find((x) => x.id === o.item);
@@ -2662,14 +2662,9 @@ function App() {
           if (list.length && !chosen) return alertFalse("請選擇回數");
           if (!chosen && !/^[1-9]\d*$/.test(o.num))
             return alertFalse("請輸入回數");
-          const matches = t.schools.filter(
-            (sc) => sc.versions[o.grade + o.sub]?.ver === o.ver,
+          const dest = versionSchools(t, o.grade, o.sub, o.ver, o.date).filter(
+            (sc) => allowed(sc, o.grade, o.date),
           );
-          const dest = (
-            matches.length
-              ? matches
-              : t.schools.filter((sc) => !sc.versions[o.grade + o.sub]?.ver)
-          ).filter((sc) => allowed(sc, o.grade, o.date));
           if (!dest.length)
             return alertFalse(
               "當天沒有可安排此版本的班級，請確認日期與版本設定。",
@@ -2678,11 +2673,11 @@ function App() {
           if (
             t.plans.some(
               (x) =>
-                x.p === p &&
+                x.p === cycleAt(t, o.grade, o.date) &&
                 dest.some((a) => a.id === x.school) &&
                 x.grade === o.grade &&
                 (chosen
-                  ? x.item === chosen.id
+                  ? assessmentId(x) === chosen.id
                   : x.quick?.name === name &&
                     x.quick.sub === o.sub &&
                     x.quick.ver === o.ver),
@@ -2696,7 +2691,7 @@ function App() {
               date: o.date,
               grade: o.grade,
               school: sc.id,
-              p,
+              p: cycleAt(t, o.grade, o.date),
               subject: o.sub,
               done: false,
               ...(chosen
@@ -2729,7 +2724,8 @@ function App() {
           prev = t.plans.find((x) => x.id === o.id);
         function prefer() {
           const a = t.schools.find((a) => o.targets.includes(a.id));
-          q.ver = a?.versions[o.grade + q.sub]?.ver || q.ver;
+          q.ver =
+            (a && schoolVersions(t, a, o.grade, q.sub, o.date)[0]) || q.ver;
         }
         body = (
           <>
@@ -2840,7 +2836,7 @@ function App() {
           if (invalid)
             return alertFalse(invalid.name + " 此日不可安排，請選擇有效評量日");
           if (
-            dest.some((a) => !applies(a, { ...q, grade: o.grade })) &&
+            dest.some((a) => !applies(a, { ...q, grade: o.grade }, o.date)) &&
             !confirm("與指定版本不同，仍要安排？")
           )
             return false;
@@ -2848,7 +2844,7 @@ function App() {
             t.plans.some(
               (x) =>
                 x.id !== o.id &&
-                x.p === p &&
+                x.p === cycleAt(t, o.grade, o.date) &&
                 o.targets.includes(x.school) &&
                 x.grade === o.grade &&
                 x.quick &&
@@ -2880,7 +2876,7 @@ function App() {
               grade: o.grade,
               date: o.date,
               school: a.id,
-              p,
+              p: cycleAt(t, o.grade, o.date),
               quick: q,
               subject: q.sub,
               done: changed ? false : prev?.done || false,
@@ -2899,13 +2895,18 @@ function App() {
       }
       case "批次安排": {
         const dest = t.schools.filter((a) => o.targets.includes(a.id));
-        const relevant = (x) => dest.filter((a) => applies(a, x));
+        const cycle = (x) => cycleAt(t, x.grade, o.date);
+        const relevant = (x) => dest.filter((a) => applies(a, x, o.date));
         const score = (x) =>
-          Math.min(...relevant(x).map((a) => rank(x, a, p, bySchool(a))));
+          Math.min(
+            ...relevant(x).map((a) =>
+              rank(x, a, cycle(x), bySchool(a, cycle(x))),
+            ),
+          );
         const list = items
           .filter(
             (x) =>
-              eligible(x) &&
+              eligible(x, cycle(x)) &&
               (o.gr === "全部年級" || x.grade === o.gr) &&
               (o.sub === "全部科目" || x.sub === o.sub) &&
               relevant(x).length,
@@ -2945,7 +2946,8 @@ function App() {
                   {relevant(x)
                     .map(
                       (a) =>
-                        a.name + (status(bySchool(a), x.id) ? "（已排）" : ""),
+                        a.name +
+                        (status(bySchool(a, cycle(x)), x.id) ? "（已排）" : ""),
                     )
                     .join("、")}
                 </small>
@@ -2956,6 +2958,7 @@ function App() {
         submit = () => {
           const rows = o.ids.flatMap((id) => {
             const item = itemMap.get(id);
+            if (!item || !eligible(item, cycle(item))) return [];
             return relevant(item).map((a) => ({
               id: uid(),
               grade: item.grade,
@@ -2963,7 +2966,7 @@ function App() {
               subject: item.sub,
               school: a.id,
               date: o.date,
-              p,
+              p: cycleAt(t, item.grade, o.date),
               done: false,
             }));
           });
@@ -2983,7 +2986,7 @@ function App() {
                 " 當日不可排，整批尚未儲存",
             );
           const dup = rows.filter((x) =>
-            status(bySchool(schoolOf(x)), x.item),
+            status(bySchool(schoolOf(x), x.p), x.item),
           ).length;
           if (
             !confirm(
@@ -3231,20 +3234,22 @@ function App() {
         break;
       case "安排評量": {
         const sc = schoolOf(o),
-          own = bySchool(sc);
-        let existing = own.find((x) => x.id === o.id),
+          cycle = cycleAt(t, o.grade, o.date),
+          own = bySchool(sc, cycle);
+        let existing = t.plans.find((x) => x.id === o.id),
           list = items.filter(
-            (x) => x.grade === o.grade && (eligible(x) || x.id === o.item),
+            (x) =>
+              x.grade === o.grade && (eligible(x, cycle) || x.id === o.item),
           ),
           y = lookup(o);
         const score = (x) =>
-          (applies(sc, x) ? 0 : 100) +
+          (applies(sc, x, o.date) ? 0 : 100) +
           (x.sub === o.subject ? 0 : 30) +
-          rank(x, sc, p, own);
+          rank(x, sc, cycle, own);
         const suggestion = list
           .filter(
             (x) =>
-              applies(sc, x) &&
+              applies(sc, x, o.date) &&
               !status(own, x.id) &&
               (o.subject === "彈性" || x.sub === o.subject),
           )
@@ -3263,7 +3268,7 @@ function App() {
                 value={o.date}
                 onChange={(e) => {
                   o.date = e.target.value;
-                  o.subject = slot(t, sc, o.grade, p, o.date).sub;
+                  o.subject = slot(t, sc, o.grade, cycle, o.date).sub;
                   render();
                 }}
               />
@@ -3320,7 +3325,9 @@ function App() {
                 {suggestion.name} {suggestion.kind}
               </button>
             )}
-            <p>預定科目　{slot(t, sc, o.grade, p, o.date).sub || "非評量日"}</p>
+            <p>
+              預定科目　{slot(t, sc, o.grade, cycle, o.date).sub || "非評量日"}
+            </p>
             <label>
               從教材選取
               <select
@@ -3338,7 +3345,7 @@ function App() {
                   )
                   .map((a) => (
                     <option key={a.id} value={a.id}>
-                      {!applies(sc, a) && "其他版本 · "}
+                      {!applies(sc, a, o.date) && "其他版本 · "}
                       {a.sub} {a.ver} {a.title} 第{a.num}回 · {a.name} {a.test}{" "}
                       · P.{a.from}–{a.to} {priority(a.kind)}{" "}
                       {["", "（已安排）", "（已執行）"][status(own, a.id)]}
@@ -3395,11 +3402,11 @@ function App() {
           </button>
         );
         submit = () => {
-          if (!subjects.includes(slot(t, sc, o.grade, p, o.date).sub))
+          if (!subjects.includes(slot(t, sc, o.grade, cycle, o.date).sub))
             return alertFalse("請選取本階段有效學習日");
           if (
             o.item &&
-            own.some((a) => a.id !== o.id && a.item === o.item) &&
+            own.some((a) => a.id !== o.id && assessmentId(a) === o.item) &&
             !confirm("此回已安排，仍要再次複習？")
           )
             return false;
@@ -3424,6 +3431,8 @@ function App() {
             return false;
           if (o.item) o.custom = "";
           date = o.date;
+          if (!existing || existing.date !== o.date)
+            o.p = cycleAt(t, o.grade, o.date);
           if (existing) Object.assign(existing, o);
           else t.plans.push(o);
         };
@@ -4157,7 +4166,7 @@ function App() {
                 navigate={(d) => {
                   date = d;
                   ({ ti, si } = locate(db, d, s.name));
-                  p = phaseAt(db.terms[ti].schools[si], g, d);
+                  p = cycleAt(db.terms[ti], g, d);
                   render();
                 }}
                 changeSubject={changeSubject}
@@ -4215,7 +4224,7 @@ function App() {
                   (v) => {
                     ti = db.terms.findIndex((a) => a.name === v);
                     si = 0;
-                    p = phaseAt(db.terms[ti].schools[0], g, today);
+                    p = cycleAt(db.terms[ti], g, today);
                     everyone = false;
                     reset();
                   },
@@ -4232,7 +4241,7 @@ function App() {
                       (v) => {
                         ti = db.terms.findIndex((a) => a.name === v);
                         si = 0;
-                        p = phaseAt(db.terms[ti].schools[0], g, today);
+                        p = cycleAt(db.terms[ti], g, today);
                         everyone = false;
                         reset();
                       },
@@ -4250,8 +4259,7 @@ function App() {
                           si = t.schools.findIndex((a) => a.name === v);
                         if (isWeek) render();
                         else {
-                          if (date === today)
-                            p = phaseAt(t.schools[si], g, date);
+                          if (date === today) p = cycleAt(t, g, date);
                           render();
                         }
                       },

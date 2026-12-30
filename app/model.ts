@@ -139,7 +139,7 @@ export function stats(t, s, g, p, today) {
   };
 }
 export function status(plans, id) {
-  let matches = plans.filter((x) => x.item === id);
+  let matches = plans.filter((x) => assessmentId(x) === id);
   return matches.some((x) => x.done) ? 2 : matches.length ? 1 : 0;
 }
 
@@ -167,9 +167,7 @@ export function capacity(
     0,
   );
   const pending = list.filter(
-    (y) =>
-      y.kind === "必寫" &&
-      !plans.some((x) => x.item === y.id && (x.done || left.includes(x.date))),
+    (y) => y.kind === "必寫" && !plans.some((x) => assessmentId(x) === y.id),
   ).length;
   return { pending, free, gap: pending - free };
 }
@@ -256,6 +254,7 @@ export function migrate(db) {
     db.upper115 = true;
   }
   db.terms.forEach(initTerm);
+  db.terms.forEach(syncLinks);
   return db;
 }
 export function initTerm(t) {
@@ -488,4 +487,77 @@ export function semesterStats(t, p, g) {
     unassigned: days.filter((x) => x.open && (!x.sub || x.sub === "彈性"))
       .length,
   };
+}
+
+// Resolve dates for new plans only. Saved phase assignments remain historical facts.
+export function cycleAt(t, g, d) {
+  for (const p of [1, 0]) {
+    const b = planBounds(t, p, g);
+    if (b.from && d >= b.from && (!b.to || d <= b.to)) return p;
+  }
+  return phaseAt(t.schools[0], g, d);
+}
+export function studentVersion(person, sc, sub) {
+  return person.versions?.[sub] || sc?.versions?.[person.grade + sub]?.ver;
+}
+export function schoolVersions(t, sc, g, sub, d) {
+  const students = (t.roster || []).filter(
+    (a) =>
+      a.school === sc.id &&
+      a.grade === g &&
+      a.from <= d &&
+      (!a.until || d < a.until),
+  );
+  const versions = students.length
+    ? students.map((a) => studentVersion(a, sc, sub))
+    : [sc.versions?.[g + sub]?.ver];
+  return [...new Set<string>(versions.filter(Boolean))];
+}
+export function versionSchools(t, g, sub, v, d) {
+  const pairs = t.schools.map((sc) => ({
+    sc,
+    versions: schoolVersions(t, sc, g, sub, d),
+  }));
+  const match = pairs.filter((a) => a.versions.includes(v));
+  return (match.length ? match : pairs.filter((a) => !a.versions.length)).map(
+    (a) => a.sc,
+  );
+}
+export const assessmentId = (p) =>
+  p.item || p.linkedItem || (p.quick ? "quick:" + p.id : undefined);
+export function syncLinks(t) {
+  const index = new Map<string, any[]>();
+  for (const b of t.books) {
+    for (const x of b.items) {
+      if (x.kind === "排除") continue;
+      const k = JSON.stringify([b.grade, b.sub, b.ver, String(x.num)]);
+      const list = index.get(k) || [];
+      list.push(x);
+      index.set(k, list);
+    }
+  }
+  for (const p of t.plans) {
+    if (!p.quick || p.item) {
+      delete p.linkedItem;
+      continue;
+    }
+    const q = p.quick,
+      n = String(q.name || "")
+        .normalize("NFKC")
+        .trim()
+        .match(/^(?:第\s*)?([1-9]\d*)\s*回$/)?.[1];
+    const candidates = (
+      index.get(JSON.stringify([p.grade, q.sub, q.ver, n])) || []
+    ).filter(
+      (x) =>
+        [phases[p.p], "跨階段"].includes(x.phase) &&
+        (!q.from || Number(q.from) === Number(x.from)) &&
+        (!q.to || Number(q.to) === Number(x.to)),
+    );
+    const linked =
+      candidates.find((x) => x.id === p.linkedItem) ||
+      (candidates.length === 1 ? candidates[0] : null);
+    if (linked) p.linkedItem = linked.id;
+    else delete p.linkedItem;
+  }
 }

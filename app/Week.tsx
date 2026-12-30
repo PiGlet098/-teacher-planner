@@ -10,8 +10,11 @@ import {
   add,
   monday,
   planDay,
-  planBounds,
-  phaseAt,
+  cycleAt as phase,
+  studentVersion,
+  schoolVersions,
+  versionSchools,
+  assessmentId,
   types,
 } from "./model";
 import {
@@ -32,28 +35,22 @@ const unit = (x) =>
     .trim()
     .replace(/^(第|L|U)\s*(\d+)(單元|課)?$/i, "$2");
 const num = (x) => String(x.num || x.name?.match(/^第?(.+?)回$/)?.[1] || "");
-function phase(t, g, d) {
-  for (const p of [1, 0]) {
-    const b = planBounds(t, p, g);
-    if (b.from && d >= b.from && (!b.to || d <= b.to)) return p;
-  }
-  return phaseAt(t.schools[0], g, d);
-}
 function audience(t, g, sub, d) {
   return (t.roster || [])
     .filter((a) => a.grade === g && d >= a.from && (!a.until || d < a.until))
     .map((a) => ({
       ...a,
-      ver:
-        a.versions[sub] ||
-        t.schools.find((s) => s.id === a.school)?.versions[g + sub]?.ver,
+      ver: studentVersion(
+        a,
+        t.schools.find((s) => s.id === a.school),
+        sub,
+      ),
     }));
 }
 function applicable(t, g, sub, d, items) {
-  const mapped = unique([
-    ...audience(t, g, sub, d).map((a) => a.ver),
-    ...t.schools.map((s) => s.versions[g + sub]?.ver),
-  ]);
+  const mapped = unique(
+    t.schools.flatMap((s) => schoolVersions(t, s, g, sub, d)),
+  );
   return mapped.length
     ? mapped
     : unique(
@@ -354,22 +351,23 @@ function Editor({ g, d, info, t, today, commit, get, items, undo, close }) {
   const source =
       selected.find((v) => pool.some((x) => x.ver === v)) || selected[0],
     records = collect(t, today).rows;
+  const planIndex = new Map<string, any>(t.plans.map((a) => [a.id, a]));
   const scheduled = (x) =>
-    t.plans.filter(
-      (a) =>
-        (x.id && a.item === x.id) ||
-        (a.quick &&
-          a.grade === g &&
-          a.quick.sub === x.sub &&
-          a.quick.ver === x.ver &&
-          num(a.quick) === num(x)),
-    );
+    t.plans.filter((a) => a.p === p && assessmentId(a) === x.id);
   function history(x) {
     const past = scheduled(x),
       ids = past.map((a) => a.id);
+    const other =
+      x.phase === "跨階段"
+        ? t.plans.filter((a) => a.p !== p && assessmentId(a) === x.id)
+        : [];
     const people = audience(t, g, x.sub, d).filter((a) => a.ver === x.ver);
     const rows = records.filter(
-      (r) => r.grade === g && r.sub === x.sub && r.ver === x.ver,
+      (r) =>
+        (planIndex.get(r.plan)?.p ?? r.cycle) === p &&
+        r.grade === g &&
+        r.sub === x.sub &&
+        r.ver === x.ver,
     );
     const adjusted = unique([
       ...past.flatMap((a) =>
@@ -385,7 +383,11 @@ function Editor({ g, d, info, t, today, commit, get, items, undo, close }) {
       r.adjustedItem
         ? !!x.id && r.adjustedItem === x.id
         : ids.includes(r.plan) ||
-          (x.book && r.book === x.book && String(r.num) === String(x.num)),
+          r.assessment === x.id ||
+          (!r.assessment &&
+            x.book &&
+            r.book === x.book &&
+            String(r.num) === String(x.num)),
     );
     const active = unique([
       ...people.map((a) => a.id),
@@ -408,6 +410,13 @@ function Editor({ g, d, info, t, today, commit, get, items, undo, close }) {
       .filter(Boolean);
     const count = (k) => latest.filter((a) => a.state === k).length;
     return [
+      other.length &&
+        phases[1 - p] +
+          "曾安排 " +
+          unique(other.map((a) => a.date))
+            .sort()
+            .map(md)
+            .join("、"),
       past.length &&
         "曾安排 " +
           unique(past.map((a) => a.date))
@@ -498,7 +507,7 @@ function Editor({ g, d, info, t, today, commit, get, items, undo, close }) {
       if (
         live.some((a) =>
           y.id
-            ? a.item === y.id
+            ? assessmentId(a) === y.id
             : a.quick?.ver === v &&
               a.quick.sub === sub &&
               num(a.quick) === num(y),
@@ -507,24 +516,9 @@ function Editor({ g, d, info, t, today, commit, get, items, undo, close }) {
         warnings.push(v + "已安排");
         continue;
       }
-      const people = audience(t, g, sub, d);
-      const known =
-        people.some((a) => a.ver === v) ||
-        t.schools.some((sc) => sc.versions[g + sub]?.ver === v);
-      const schools = t.schools
-        .filter((s) => {
-          const members = people.filter((a) => a.school === s.id);
-          const ver = s.versions[g + sub]?.ver;
-          return (
-            members.some((a) => a.ver === v) ||
-            (ver
-              ? ver === v
-              : !known && (!members.length || members.some((a) => !a.ver)))
-          );
-        })
-        .filter(
-          (s) => !info.breaks.includes(s.name) && !info.exams.includes(s.name),
-        );
+      const schools = versionSchools(t, g, sub, v, d).filter(
+        (s) => !info.breaks.includes(s.name) && !info.exams.includes(s.name),
+      );
       if (!schools.length) {
         warnings.push(v + "無適用學校或當日停排");
         continue;
@@ -570,7 +564,7 @@ function Editor({ g, d, info, t, today, commit, get, items, undo, close }) {
       </div>
       {grouped(live).map((group) => {
         const a = group[0],
-          x = get(a),
+          x = a.quick ? { ...a.quick, id: assessmentId(a) } : get(a),
           locked = group.some((z) => z.done || tracked(t, z.id));
         const update = (fn) =>
           commit(t.plans.flatMap((z) => (group.includes(z) ? fn(z) : [z])));

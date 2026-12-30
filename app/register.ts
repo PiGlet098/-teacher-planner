@@ -1,4 +1,4 @@
-import { grades, types } from "./model";
+import { grades, types, studentVersion, assessmentId } from "./model";
 export const stages = [
   "尚未繳交",
   "尚未寫完",
@@ -89,7 +89,7 @@ export function collect(t, day) {
         continue;
       const id = p.id + ":" + person.id;
       if (entries.has(id)) continue;
-      const ver = person.versions[y.sub] || sc.versions[p.grade + y.sub]?.ver;
+      const ver = studentVersion(person, sc, y.sub);
       if (!ver && versions.get(k)!.size > 1) {
         if (p.date === day) unresolved.add(person.code);
         continue;
@@ -102,6 +102,8 @@ export function collect(t, day) {
         schoolName: sc.name,
         grade: p.grade,
         plan: p.id,
+        cycle: p.p,
+        assessment: assessmentId(p),
         person: person.id,
         code: person.code,
         date: p.date,
@@ -126,7 +128,7 @@ export function collect(t, day) {
         id,
         extra,
         weekDerived: true,
-        originalItem: plan.item,
+        originalItem: assessmentId(plan),
         adjustedItem: ex.item,
         redeem: !!ex.redeem,
         state: alt ? 0 : 7,
@@ -135,7 +137,10 @@ export function collect(t, day) {
     }
   }
   const rows = Array.from(entries.values()).map((row) => {
-    const latest = items.get(row.adjustedItem || plans.get(row.plan)?.item);
+    const parent = plans.get(row.plan);
+    const latest = items.get(
+      row.adjustedItem || (parent && assessmentId(parent)),
+    );
     if (latest) return { ...row, answer: latest.answer };
     const q = plans.get(row.plan)?.quick;
     return q && !row.adjustedItem ? { ...row, answer: q.answer } : row;
