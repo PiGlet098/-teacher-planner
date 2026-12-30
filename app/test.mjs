@@ -22,10 +22,11 @@ let click = (v) => a.getByText(v, { exact: true }).first().click(),
       buffer: Buffer.from(text),
     });
 a.on("dialog", (x) => x.accept());
+await click("行事曆");
 await click("段考區間");
 assert.equal(await a.locator(".mini").count(), 3);
 await click("月曆");
-await click("教材索引");
+await click("評量目錄");
 for (let [name, text] of [
   [
     "b.csv",
@@ -56,7 +57,7 @@ for (let [name, text] of [
   await click("確認匯入");
 }
 await has("練習二");
-await click("每週計畫");
+await click("週計畫");
 for (let i = 0; i < 2; i++) {
   await a.locator(".add").nth(i).click();
   await a.locator("form select").selectOption({ index: 2 });
@@ -67,7 +68,7 @@ await click("行事曆");
 await a.locator('[title="修改固定課表"]').click();
 await a.locator("form select").first().selectOption({ label: "自然" });
 await click("儲存");
-await click("每週計畫");
+await click("週計畫");
 await click("黑板模式");
 await a.locator("input").fill("2027-03-08");
 await has("第1回（免）");
@@ -86,19 +87,19 @@ let event = a.waitForEvent("download");
 await click("下載完整 JSON 備份");
 let path = await (await event).path();
 await a.locator("form button").first().click();
-await click("教材索引");
+await click("評量目錄");
 await click("刪除");
 await has("沒有符合的教材");
 await backup();
 await a.locator("input[type=file]").setInputFiles(path);
-await click("教材索引");
+await click("評量目錄");
 await has("練習二");
 await click("進度總覽");
 assert.equal(await a.locator("progress").nth(1).getAttribute("value"), "1");
 assert.equal(await a.locator(".capacity h2").nth(3).innerText(), "0");
 for (let width of [375, 768, 1024, 1360]) {
   await a.setViewportSize({ width, height: 850 });
-  for (let v of ["行事曆", "教材索引", "每週計畫", "進度總覽"]) {
+  for (let v of ["行事曆", "評量目錄", "週計畫", "進度總覽"]) {
     await click(v);
     assert.equal(await a.evaluate(() => document.body.scrollWidth), width, v);
   }

@@ -3,7 +3,7 @@ let html = read("dist/index.html", "utf8");
 for (let file of readdirSync("dist/assets")) {
   let data = read("dist/assets/" + file, "utf8");
   if (file.endsWith(".js")) {
-    for (let img of ["desk", "logo"])
+    for (let img of ["logo"])
       data = data.replaceAll(
         "./" + img + ".svg",
         "data:image/svg+xml;base64," +

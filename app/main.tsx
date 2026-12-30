@@ -4,6 +4,9 @@ import { createRoot } from "react-dom/client";
 import { get, update } from "idb-keyval";
 import Papa from "papaparse";
 import {
+  LayoutGrid,
+  ArrowUpRight,
+  CalendarCheck,
   CalendarDays,
   Columns3,
   BookOpen,
@@ -50,6 +53,7 @@ import {
   readingDay,
 } from "./model";
 import "./style.css";
+import { Stamp, Clock, priority, version, monthName } from "./widgets";
 const localDate = () =>
   iso(new Date(Date.now() - new Date().getTimezoneOffset() * 60000));
 let today = localDate();
@@ -61,7 +65,7 @@ let ti = 0,
   si = 0,
   g = grades[0],
   p = 0,
-  page = 0,
+  page = 4,
   mode = 0,
   date = "",
   modal = "",
@@ -125,6 +129,7 @@ function tabs(options, i, fn) {
       {options.map((x, j) => (
         <button
           key={j}
+          aria-pressed={i === j}
           className={i === j ? "active" : ""}
           onClick={() => fn(j)}
         >
@@ -137,7 +142,10 @@ function tabs(options, i, fn) {
 function badge(v) {
   return (
     v && (
-      <b className={"tag c" + [...subjects, "休假", "考試", "停排"].indexOf(v)}>
+      <b
+        title={v}
+        className={"tag c" + [...subjects, "休假", "考試", "停排"].indexOf(v)}
+      >
         {v[0]}
       </b>
     )
@@ -275,6 +283,244 @@ function App() {
     filter = filter.map(() => "");
     open();
   }
+  function home() {
+    const list = items.filter(
+      (x) => x.grade === g && eligible(x) && types.slice(0, 2).includes(x.kind),
+    );
+    const executed = new Set(mine.filter((x) => x.done).map((x) => x.item));
+    const completed = (xs) => xs.filter((x) => executed.has(x.id)).length;
+    const done = completed(list),
+      ratio = list.length ? done / list.length : 0;
+    const first = date.slice(0, 7) + "-01",
+      lastDay = add(add(first, 32).slice(0, 7) + "-01", -1);
+    const title = (label, i) => (
+      <div className="widgetTitle">
+        <h2>{label}</h2>
+        <button
+          className="jump"
+          title="進度總覽"
+          aria-label={label + "，查看進度總覽"}
+          onClick={() => go(i)}
+        >
+          <ArrowUpRight />
+        </button>
+      </div>
+    );
+    const exam = p && g === grades[3] ? "畢業考" : phases[p] + "考";
+    const countdown = end
+      ? Math.max(0, Math.round((+new Date(end) - +new Date(today)) / 86400000))
+      : "—";
+    return (
+      <div className="home">
+        <section className="widget pocket">
+          <div className="widgetTitle">
+            <button className="monthword" onClick={() => go(0)}>
+              {monthName(date)} <small>{date.slice(0, 4)}</small>
+            </button>
+            <div className="row">
+              <button aria-label="上個月" onClick={() => shift(-1)}>
+                <ChevronLeft />
+              </button>
+              <button aria-label="下個月" onClick={() => shift(1)}>
+                <ChevronRight />
+              </button>
+            </div>
+          </div>
+          <div className="pocketGrid">
+            {week.map((w) => (
+              <small key={w}>{w}</small>
+            ))}
+            {range(monday(first), lastDay).map((d) =>
+              d < first ? (
+                <span key={d} />
+              ) : (
+                <button
+                  key={d}
+                  title={d + " " + (sub(d).label || sub(d).sub || "")}
+                  className={
+                    (d === date ? "chosen " : "") +
+                    (d === today ? "now " : "") +
+                    (sub(d).sub === "考試" ? "exam " : "") +
+                    (on(d).length ? "booked" : "")
+                  }
+                  onClick={() => {
+                    date = d;
+                    go(0);
+                  }}
+                >
+                  {+d.slice(8)}
+                </button>
+              ),
+            )}
+          </div>
+        </section>
+        <section className="widget countdown">
+          <div className="widgetTitle">
+            <h2>{exam}倒數</h2>
+            <button
+              aria-label="設定考程"
+              className="jump"
+              onClick={() => open("學期設定", s)}
+            >
+              <Settings2 />
+            </button>
+          </div>
+          <div className="countFace">
+            <div>
+              <div className="digits">
+                {countdown}
+                <small>天</small>
+              </div>
+              <p>
+                {end
+                  ? end.replaceAll("-", ".") +
+                    (last && last !== end
+                      ? " – " + last.slice(5).replace("-", ".")
+                      : "")
+                  : "考程未定"}
+                {s.tentative ? " 暫定" : ""}
+              </p>
+            </div>
+            <Clock />
+          </div>
+          <div className="remaining">
+            <CalendarCheck />
+            剩餘評量日<strong>{ready ? left.length : "—"}</strong>天
+          </div>
+        </section>
+        <section className="widget total">
+          {title("評量總進度", 3)}
+          <div className="totalNumbers">
+            <strong>
+              {Math.round(ratio * 100)}
+              <small>%</small>
+            </strong>
+            <span>
+              已執行 {done} / {list.length} 回
+            </span>
+          </div>
+          <div className="matrix" aria-hidden="true">
+            {Array.from({ length: 40 }, (_, i) => (
+              <i
+                className={i < Math.round(ratio * 40) ? "filled" : ""}
+                key={i}
+              />
+            ))}
+          </div>
+          <div className="split">
+            {types.slice(0, 2).map((k) => {
+              const a = list.filter((x) => x.kind === k);
+              return (
+                <span key={k}>
+                  {priority(k)}　{completed(a)} / {a.length}
+                </span>
+              );
+            })}
+          </div>
+        </section>
+        <section className="widget five">
+          <div className="widgetTitle">
+            <h2>
+              {days.includes(today) || monday(today) === days[0]
+                ? "本週計畫"
+                : "週計畫"}
+              <small>
+                {md(days[0])} – {md(days[4])}
+              </small>
+            </h2>
+            <div className="row">
+              <button
+                aria-label="上一週"
+                onClick={() => {
+                  date = add(date, -7);
+                  render();
+                }}
+              >
+                <ChevronLeft />
+              </button>
+              <button
+                aria-label="下一週"
+                onClick={() => {
+                  date = add(date, 7);
+                  render();
+                }}
+              >
+                <ChevronRight />
+              </button>
+              <button
+                className="jump"
+                aria-label="編輯週計畫"
+                onClick={() => go(1)}
+              >
+                <ArrowUpRight />
+              </button>
+            </div>
+          </div>
+          <div className="fiveDays">
+            {days.map((d) => {
+              const a = on(d),
+                { sub: v, label } = sub(d),
+                actual = Array.from(
+                  new Set<string>(
+                    a.map(
+                      (x) =>
+                        lookup(x)?.sub ||
+                        (x.custom === "閱讀評量" ? "閱讀" : x.custom),
+                    ),
+                  ),
+                );
+              const subject = actual[0] || v;
+              return (
+                <button
+                  key={d}
+                  className={
+                    (d === today ? "currentDay " : "") +
+                    (d === date ? "selectedDay" : "")
+                  }
+                  onClick={() => {
+                    date = d;
+                    if (a.length || !subjects.includes(v)) go(1);
+                    else task(d, g);
+                  }}
+                >
+                  <span>
+                    週{week[wd(d)]} <b>{+d.slice(8)}</b>
+                  </span>
+                  <Stamp subject={subject} />
+                  <small>
+                    {a.length
+                      ? a.every((x) => x.done)
+                        ? "✓ 已執行"
+                        : "已排 " + a.length + " 項"
+                      : label || (v === "彈性" ? "彈性安排" : v || "區間外")}
+                  </small>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+        <section className="widget courses">
+          {title("各科進度", 3)}
+          {["國語", "數學", "自然", "社會", "閱讀"]
+            .filter((v) => v !== "閱讀" || list.some((x) => x.sub === v))
+            .map((v) => {
+              const a = list.filter((x) => x.sub === v),
+                n = completed(a);
+              return (
+                <div className="meter" key={v}>
+                  <Stamp subject={v} />
+                  {v}
+                  <progress value={n} max={a.length || 1} />
+                  <span>
+                    {n} / {a.length}
+                  </span>
+                </div>
+              );
+            })}
+        </section>
+      </div>
+    );
+  }
   function changePhase(i) {
     p = i;
     reset();
@@ -301,10 +547,10 @@ function App() {
             md(days[0]) + " – " + md(days[4])
           ) : (
             <>
-              {date.slice(0, 4)}
-              <small>年</small>
-              {+date.slice(5, 7)}
-              <small>月</small>
+              {monthName(date)}
+              <small>
+                {date.slice(0, 4)} 年 {+date.slice(5, 7)} 月
+              </small>
             </>
           )}
         </h1>
@@ -356,7 +602,9 @@ function App() {
                   (outside ? "muted " : i > 4 ? "off " : "") +
                   (half ? "half " : "") +
                   (v === "休假" || v === "考試" ? "red " : "") +
-                  (today === d ? "today" : "")
+                  (today === d ? "today " : "") +
+                  (!outside && date === d ? "chosen " : "") +
+                  (v === "停排" ? "closed" : "")
                 }
                 onClick={() => {
                   date = d;
@@ -370,7 +618,9 @@ function App() {
                 }}
               >
                 <span>{+d.slice(8)}</span>
-                {!outside && on(d).length > 0 && <i />}
+                {!outside && on(d).length > 0 && (
+                  <i className={on(d).every((x) => x.done) ? "complete" : ""} />
+                )}
                 <div>
                   {badge(v)}
                   {!mini && label && <small>{label}</small>}
@@ -385,7 +635,7 @@ function App() {
   let sidebar = (
     <aside>
       <div className="hero">
-        <img src="./desk.svg" />
+        <Clock />
         <h3>距離{p && g === grades[3] ? "畢業" : phases[p]}考</h3>
         <div>
           <em>
@@ -465,7 +715,7 @@ function App() {
       {mode === 2 ? (
         weekly()
       ) : (
-        <div className="layout">
+        <div className={mode === 1 ? "layout period" : "layout"}>
           <section>
             {!ready && (
               <button className="notice" onClick={() => open("學期設定", s)}>
@@ -482,6 +732,8 @@ function App() {
               </div>
             )}
             <div className="legend">
+              <span>● 已安排</span>
+              <span>✓ 已執行</span>
               {[...subjects, "考試", "休假"].map((v) => (
                 <span key={v}>
                   {badge(v)}
@@ -542,12 +794,33 @@ function App() {
           )}
         </div>
         <div className="scroll">
+          <div className="phoneDays">
+            {days.map((d, i) => (
+              <button
+                className={wd(d) === Math.min(wd(date), 4) ? "dark" : ""}
+                key={d}
+                onClick={() => {
+                  date = d;
+                  render();
+                }}
+              >
+                週{week[i]}
+                <span>{md(d)}</span>
+                {badge(sub(d).sub)}
+              </button>
+            ))}
+          </div>
           <table className="weekly">
             <thead>
               <tr>
                 <th>年級</th>
                 {days.map((d) => (
-                  <th key={d}>
+                  <th
+                    key={d}
+                    className={
+                      wd(d) === Math.min(wd(date), 4) ? "mobileActive" : ""
+                    }
+                  >
                     {md(d)} 週{week[wd(d)]}　{badge(sub(d).sub)}
                     <small>{sub(d).label}</small>
                   </th>
@@ -561,7 +834,12 @@ function App() {
                   {days.map((d) => {
                     let a = slot(t, s, gr, p, d);
                     return (
-                      <td key={d}>
+                      <td
+                        key={d}
+                        className={
+                          wd(d) === Math.min(wd(date), 4) ? "mobileActive" : ""
+                        }
+                      >
                         {(a.sub !== sub(d).sub || a.label !== sub(d).label) && (
                           <small>{a.label || a.sub || "區間外"}</small>
                         )}
@@ -578,9 +856,16 @@ function App() {
                               <button onClick={() => open("安排評量", x)}>
                                 {y ? (
                                   <span>
-                                    {y.sub} · {y.ver} 第{y.num}回<br />
+                                    {version(y.ver)} {y.sub} 第{y.num}回
+                                    {types.slice(1, 3).includes(y.kind) &&
+                                      "（免）"}
+                                    <br />
                                     <small>
-                                      {y.title} · P.{y.from}–{y.to} · {y.kind}
+                                      {y.name} · {y.test}
+                                    </small>
+                                    <small>
+                                      {y.title} · P.{y.from}–{y.to} ·{" "}
+                                      {priority(y.kind)}
                                     </small>
                                   </span>
                                 ) : (
@@ -647,7 +932,7 @@ function App() {
               render();
             }}
           />
-          <button onClick={() => open()}>
+          <button aria-label="離開黑板" onClick={() => open()}>
             <X />
           </button>
         </div>
@@ -772,7 +1057,7 @@ function App() {
     return (
       <>
         <div className="toolbar">
-          <h1>教材索引</h1>
+          <h1>評量目錄</h1>
           <div className="row">
             <button className="outline" onClick={() => open("批次匯入與匯出")}>
               <Upload />
@@ -869,7 +1154,7 @@ function App() {
             <article key={b.id}>
               <div className="toolbar">
                 <h3>
-                  {b.grade}　{b.sub} · {b.ver}　{b.title}
+                  {b.grade}　{b.sub} · {version(b.ver)}　{b.title}
                 </h3>
                 <div className="row">
                   <button onClick={() => open("教材資料", b)}>修改</button>
@@ -896,7 +1181,7 @@ function App() {
               {Array.from(
                 new Set<string>(list.map((x) => x.unit + "　" + x.name)),
               ).map((u) => (
-                <div className="scroll" key={u}>
+                <div className="scroll catalog" key={u}>
                   <h4>{u}</h4>
                   <table>
                     <thead>
@@ -937,7 +1222,7 @@ function App() {
                               P.{x.from}–{x.to}
                             </td>
                             <td>{x.phase}</td>
-                            <td>{x.kind}</td>
+                            <td>{priority(x.kind)}</td>
                             <td>{x.note}</td>
                             <td>
                               <button
@@ -1014,7 +1299,7 @@ function App() {
         </article>
         {!core.length && (
           <button className="outline" onClick={() => go(2)}>
-            前往教材索引建立本階段評量 <ArrowRight />
+            前往評量目錄建立本階段評量 <ArrowRight />
           </button>
         )}
         {books.map((b) => {
@@ -1031,7 +1316,7 @@ function App() {
           return (
             <article key={b.id}>
               <h3>
-                {g}　{b.ver} {b.sub} · {b.title}
+                {g}　{version(b.ver)} {b.sub} · {b.title}
               </h3>
               <p>學校教學進度　{s.notes[g + p + b.sub] || "未標記"}</p>
               {types.slice(0, 3).map((v, i) => {
@@ -1252,7 +1537,7 @@ function App() {
                   .map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.sub} {a.ver} {a.title} 第{a.num}回 · {a.name} {a.test}{" "}
-                      · P.{a.from}–{a.to} {a.kind}{" "}
+                      · P.{a.from}–{a.to} {priority(a.kind)}{" "}
                       {["", "（已安排）", "（已執行）"][status(plans, a.id)]}
                     </option>
                   ))}
@@ -1786,38 +2071,54 @@ function App() {
     <>
       <header>
         <div className="wrap">
-          <div className="brand">
+          <button className="brand" onClick={() => go(4)}>
             <img src="./logo.svg" />
             拾頁<span>備課手帳</span>
-          </div>
+          </button>
           <nav>
-            {["行事曆", "每週計畫", "教材索引", "進度總覽"].map((v, i) => {
-              let Icon = [CalendarDays, Columns3, BookOpen, ChartNoAxesColumn][
-                i
-              ];
-              return (
-                <button
-                  key={v}
-                  className={page === i ? "current" : ""}
-                  onClick={() => go(i)}
-                >
-                  <Icon />
-                  {v}
-                </button>
-              );
-            })}
+            {["首頁", "行事曆", "週計畫", "評量目錄", "進度總覽"].map(
+              (v, j) => {
+                const i = [4, 0, 1, 2, 3][j];
+                let Icon = [
+                  LayoutGrid,
+                  CalendarDays,
+                  Columns3,
+                  BookOpen,
+                  ChartNoAxesColumn,
+                ][j];
+                return (
+                  <button
+                    key={v}
+                    aria-current={page === i ? "page" : undefined}
+                    className={page === i ? "current" : ""}
+                    onClick={() => go(i)}
+                  >
+                    <Icon />
+                    {v}
+                  </button>
+                );
+              },
+            )}
           </nav>
           <div className="row tools">
-            <button title="資料備份" onClick={() => open("資料備份")}>
+            <button
+              title="資料備份"
+              aria-label="資料備份"
+              onClick={() => open("資料備份")}
+            >
               <Database />
             </button>
-            <button title="學期設定" onClick={() => open("學期設定", s)}>
+            <button
+              aria-label="學期設定"
+              title="學期設定"
+              onClick={() => open("學期設定", s)}
+            >
               <Settings />
             </button>
           </div>
         </div>
       </header>
-      <main className="wrap">
+      <main className={"wrap view" + page}>
         <div className="context">
           <div className="row">
             {select(
@@ -1852,7 +2153,9 @@ function App() {
           </div>
           {page !== 2 && tabs(["期中考", "期末考"], p, changePhase)}
         </div>
-        {page === 0 ? (
+        {page === 4 ? (
+          home()
+        ) : page === 0 ? (
           calendar
         ) : page === 1 ? (
           <>
@@ -1865,6 +2168,7 @@ function App() {
           progress()
         )}
         <div className="bottom">
+          {saved === "已自動儲存" && <Check />}
           <span id="saved">{saved}</span> · 僅限此瀏覽器　
           <button onClick={() => open("資料備份")}>資料備份</button>
         </div>

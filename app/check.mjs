@@ -15,13 +15,13 @@ if (!process.env.URL)
 await page.clock.setFixedTime(new Date("2027-03-11T12:00:00Z"));
 await page.goto(process.env.URL || "http://localhost:5173");
 await page.waitForTimeout(800);
-await page.waitForSelector(".grid");
+await page.waitForSelector(".home");
 if (
   !(await page
     .locator("img")
     .evaluateAll(
       (images) =>
-        images.length === 2 && images.every((i) => i.naturalWidth > 0),
+        images.length === 1 && images.every((i) => i.naturalWidth > 0),
     ))
 )
   throw Error("插圖載入失敗");

@@ -31,13 +31,14 @@ await b.route("http://localhost:5173/", (route) =>
   }),
 );
 await b.goto("http://localhost:5173/");
-await b.waitForSelector(".grid");
+await b.waitForSelector(".home");
 let conflict = "";
 b.on("dialog", async (x) => {
   conflict = x.message();
   await x.accept();
 });
 for (let tab of [a, b]) {
+  await tab.getByText("行事曆",{exact:true}).click();
   tab.setDefaultTimeout(4000);
   await tab.locator('[title="修改固定課表"]').click();
   await tab
@@ -51,6 +52,7 @@ for (let tab of [a, b]) {
 }
 assert.match(conflict, /另一個分頁/);
 await a.reload();
+await a.getByText("行事曆",{exact:true}).click();
 await a.locator('[title="修改固定課表"]').click();
 assert.equal(await a.locator("form select").first().inputValue(), "社會");
 await browser.close();
