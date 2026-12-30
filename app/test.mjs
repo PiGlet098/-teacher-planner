@@ -14,7 +14,7 @@ assert.equal(stats(t, s, g, 1, "2027-01-01").all.length, 45);
 a.setDefaultTimeout(3500);
 let click = async (v) => {
     if (
-      ["週計畫", "月曆", "進度總覽"].includes(v) &&
+      ["週計畫", "月曆", "進度"].includes(v) &&
       !(await a.locator(".planNav").count())
     )
       await click("計畫");
@@ -81,12 +81,12 @@ await a.locator("input").fill("2027-03-08");
 await has("第1回（免）");
 assert.match(await a.locator(".board h1").innerText(), /^國語/);
 await a.locator("button").first().click();
-await click("進度總覽");
+await click("進度");
 assert.equal(await a.locator("progress").nth(1).getAttribute("value"), "1");
 await click("期末考");
 assert.equal(await a.locator("progress").nth(0).getAttribute("value"), "0");
 await a.reload();
-await click("進度總覽");
+await click("進度");
 assert.equal(await a.locator("progress").nth(1).getAttribute("value"), "1");
 let backup = () => a.locator('[title="資料備份"]').click();
 await backup();
@@ -101,12 +101,13 @@ await backup();
 await a.locator("input[type=file]").last().setInputFiles(path);
 await click("評量庫");
 await has("練習二");
-await click("進度總覽");
+await click("進度");
 assert.equal(await a.locator("progress").nth(1).getAttribute("value"), "1");
+await click("考前容量與統計");
 assert.equal(await a.locator(".capacity h2").nth(3).innerText(), "0");
 for (let width of [375, 768, 1024, 1360]) {
   await a.setViewportSize({ width, height: 850 });
-  for (let v of ["月曆", "評量庫", "週計畫", "進度總覽"]) {
+  for (let v of ["月曆", "評量庫", "週計畫", "進度"]) {
     await click(v);
     assert.equal(await a.evaluate(() => document.body.scrollWidth), width, v);
   }

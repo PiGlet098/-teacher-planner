@@ -12,6 +12,11 @@ const el = (s) => a.locator(s),
   field = (v) => el("form").getByLabel(v, { exact: true }).first(),
   code = (v) => el(".code").filter({ hasText: v }),
   tally = async () => await el(".tally b").allTextContents();
+const legacy = async () => {
+  await click("學期設定");
+  await click("個別清點與紀錄");
+};
+await legacy();
 await el(".startRoster").first().click();
 await field("加入人數").fill("4");
 await click("產生代號");
@@ -77,10 +82,12 @@ await click("待訂正");
 await a.waitForTimeout(250);
 await a.reload();
 await el(".todayDesk").waitFor();
+await legacy();
 assert.deepEqual(await tally(), ["3", "1", "0", "1", "1"]);
 await a.clock.setFixedTime(new Date("2027-03-12T12:00Z"));
 await a.reload();
 await el(".todayDesk").waitFor();
+await legacy();
 assert.match(await el(".backlog").innerText(), /2 份/);
 await el(".queueEntry").nth(2).click();
 assert.match(await code("A04").innerText(), /2027-03-11/);
@@ -93,7 +100,7 @@ assert.match(await el(".code").innerText(), /已完成/);
 await click("清除篩選");
 for (let width of [375, 768, 1024, 1360]) {
   await a.setViewportSize({ width, height: width === 1024 ? 768 : 844 });
-  for (let v of ["今日", "計畫", "評量庫", "紀錄"]) {
+  for (let v of ["今日", "計畫", "評量庫", "進度"]) {
     await click(v);
     assert.equal(await a.evaluate(() => document.body.scrollWidth), width, v);
   }
@@ -104,10 +111,13 @@ let event = a.waitForEvent("download");
 await click("下載完整 JSON 備份");
 const path = await (await event).path();
 await el("form button").first().click();
+await legacy();
+await click("紀錄");
 await code("A04").click();
 await click("待訂正");
 await backup();
 await el("input[type=file]").last().setInputFiles(path);
+await legacy();
 await click("紀錄");
 assert.match(await code("A04").innerText(), /已完成/);
 console.log("Workflow passed");

@@ -123,7 +123,7 @@ for (const [width, height] of [
     "段考區間",
     "週計畫",
     "評量庫",
-    "進度總覽",
+    "進度",
   ].entries()) {
     if ([1, 2, 3, 5].includes(i)) {
       if (i === 1 || i === 5) await click("計畫");

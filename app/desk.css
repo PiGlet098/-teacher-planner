@@ -570,3 +570,221 @@
 .groupTools button {
   scroll-margin-block: 90px min(48dvh, 300px);
 }
+.view7 {
+  --fine: #e6e6e7;
+  --dim: #646466;
+}
+.notes,
+.daySheet {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.daySheet {
+  align-self: stretch;
+  gap: 8px;
+}
+.daySheet .paperFoot {
+  margin-top: auto;
+}
+.daySheet .paperHead h2 {
+  font-size: 24px;
+  overflow-wrap: anywhere;
+}
+.daySheet .paperHead button {
+  flex: none;
+}
+.gradeLine,
+.roundLine,
+.bloom,
+.strip > div:last-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.gradeLine {
+  border-top: 1px solid var(--fine);
+  padding: 10px 0;
+  gap: 7%;
+}
+.gradeLine > div,
+.roundLine span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.roundLine {
+  justify-content: start;
+  padding: 6px 0;
+  font-weight: 600;
+}
+.roundLine small {
+  display: block;
+  font-weight: 400;
+  margin-top: 3px;
+  color: var(--dim);
+}
+.roundLine button {
+  padding: 0;
+  width: 25px;
+  min-height: 25px;
+  border: 1px solid #aaa;
+  border-radius: 50%;
+  flex: none;
+}
+.roundLine button[aria-pressed="true"] {
+  background: #191919;
+  color: white;
+  border: 0;
+}
+.finish {
+  padding: 12px 0;
+  border-top: 1px solid var(--fine);
+}
+.finish small {
+  margin-right: auto;
+}
+.blankDay {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 18px;
+  flex: 1;
+  padding: 30px 0 52px;
+}
+.blankDay svg {
+  width: 108px;
+}
+.blankDay button svg {
+  width: 18px;
+}
+.blankDay h3 {
+  font-weight: 500;
+  font-size: 18px;
+}
+.bloom {
+  gap: 4px;
+}
+.bloom > svg {
+  width: 35%;
+  max-width: 148px;
+  flex: none;
+  text-anchor: middle;
+}
+.bloom button {
+  padding: 0;
+  color: #555;
+  font-size: 15px;
+}
+.bloom h2 {
+  margin: 8px 0 14px;
+  font-size: clamp(20px, 1.75vw, 26px);
+}
+.bloom .row {
+  gap: 5px;
+}
+.bloom .select select {
+  font-size: 13px;
+  padding: 5px 20px 5px 7px;
+  min-height: 32px;
+  background: #f3f3f3;
+  border-radius: 10px;
+}
+.bloom .select svg {
+  right: 4px;
+}
+.strip > div:last-child {
+  gap: 2px;
+}
+.strip > div:last-child button {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 10px 0;
+  width: 19%;
+  border-radius: 30px;
+}
+.strip .marked {
+  background: #191919;
+  color: white;
+}
+.strip .marked .stamp b:not(.hollow) {
+  color: #191919;
+}
+.strip .stamp {
+  width: min(42px, 90%);
+}
+.strip .stamp b {
+  font-size: 16px;
+}
+.strip small {
+  color: inherit;
+}
+.lastRound {
+  background: #f3f3f3;
+  border-radius: 14px;
+  padding: 12px;
+}
+@media (max-width: 900px) {
+  .todayDesk .spread {
+    grid-template-columns: minmax(0, 1fr) 324px;
+    gap: 12px;
+  }
+  .todayDesk .paper {
+    padding: 19px;
+  }
+  .notes {
+    gap: 12px;
+  }
+  .bloom > svg {
+    width: 32%;
+  }
+}
+@media (max-width: 740px) {
+  .todayDesk .spread {
+    display: flex;
+    flex-direction: column;
+  }
+  .notes {
+    width: 100%;
+  }
+  .blankDay {
+    padding: 14px 0 24px;
+    gap: 12px;
+  }
+  .blankDay > svg {
+    width: 78px;
+  }
+  .bloom > svg {
+    max-width: 106px;
+  }
+  .daySheet .paperHead h2 {
+    font-size: 20px;
+  }
+  .finish button {
+    font-size: 14px;
+    padding: 8px;
+  }
+  .gradeLine {
+    gap: 12px;
+  }
+  .roundLine {
+    gap: 9px;
+  }
+  .bloom h2 {
+    margin: 3px 0 7px;
+  }
+}
+.bloom > svg,
+.blankDay > svg {
+  height: auto;
+}
+.bloom > svg {
+  overflow: visible;
+}
+.bloom .select svg:last-child {
+  right: 4px;
+}
+.daySheet {
+  overflow-wrap: anywhere;
+}

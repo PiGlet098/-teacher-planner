@@ -326,14 +326,14 @@ function App() {
     isWeek =
       page === 1 ||
       (page === 0 && mode === 2) ||
-      (page === 5 && modal === "黑板"),
+      ([5, 7].includes(page) && modal === "黑板"),
     across = isWeek && everyone,
     schools = across ? t.schools : [s],
     schoolOf = (x) => t.schools.find((a) => a.id === x.school),
     bySchool = (a) => t.plans.filter((x) => x.school === a.id && x.p === p),
     plans = t.plans.filter(
       (x) =>
-        x.p === p &&
+        (x.p === p || ([5, 7].includes(page) && modal === "黑板")) &&
         (across || x.school === s.id) &&
         (!isWeek ||
           ((wGrade === "全部年級" || wGrade === x.grade) &&
@@ -643,12 +643,12 @@ function App() {
     reset();
   }
   function go(i) {
-    if (i === 5) {
+    if (i === 5 || i === 7) {
       locateToday();
       work.mode = -1;
       work.focus = "";
     }
-    if (i === 1 && page === 5) {
+    if (i === 1 && [5, 7].includes(page)) {
       locateToday();
       everyone = true;
       wGrade = "全部年級";
@@ -1651,6 +1651,293 @@ function App() {
       </>
     );
   }
+  function notebook() {
+    const rows = t.plans
+      .filter((x) => x.date === today)
+      .sort((a, b) => grades.indexOf(a.grade) - grades.indexOf(b.grade));
+    const pending = rows.filter((x) => !x.done);
+    const done = rows.length - pending.length;
+    const fixed = sub(today);
+    const subject =
+      [
+        ...new Set(rows.map((x) => lookup(x)?.sub || x.custom).filter(Boolean)),
+      ].join("、") ||
+      fixed.sub ||
+      fixed.label ||
+      "自由安排";
+    const jump = (d) => {
+      go(1);
+      date = d;
+      p = phaseAt(s, g, d);
+    };
+    const exam = upperSix ? "畢業考" : phases[p] + "考";
+    const remaining =
+      end && !calendarStatus
+        ? Math.round((Date.parse(end) - Date.parse(today)) / 86400000)
+        : null;
+    return (
+      <div className="todayDesk">
+        <div className="dateLine">
+          <div>
+            <span className="folio">
+              {monthName(today)} {+today.slice(8)}
+            </span>
+            <span className="dayWord">星期{week[wd(today)]}</span>
+            <small>
+              {today.slice(0, 4)} 年 {md(today)}
+            </small>
+          </div>
+          <button className="dark" onClick={() => fast(today, g)}>
+            <Plus />
+            快速安排
+          </button>
+        </div>
+        <div className="spread">
+          <section className="paper daySheet">
+            <div className="paperHead">
+              <h2>今日{subject}</h2>
+              <button
+                onClick={() => {
+                  everyone = true;
+                  wGrade = "全部年級";
+                  wSub = "全部科目";
+                  wVer = "全部版本";
+                  open("黑板", { date: today });
+                }}
+              >
+                <Presentation />
+                黑板模式
+              </button>
+            </div>
+            {rows.length ? (
+              <>
+                {grades.map((gr) => {
+                  const set = rows.filter((x) => x.grade === gr);
+                  return set.length ? (
+                    <div className="gradeLine" key={gr}>
+                      <b>{gr}</b>
+                      <div>
+                        {set.map((x) => {
+                          const y = lookup(x);
+                          return (
+                            <div className="roundLine" key={x.id}>
+                              <button
+                                aria-label={x.done ? "取消已執行" : "確認執行"}
+                                aria-pressed={!!x.done}
+                                onClick={() => {
+                                  x.done = !x.done;
+                                  save();
+                                }}
+                              >
+                                {x.done && <Check />}
+                              </button>
+                              <span>
+                                {y ? (
+                                  <>
+                                    {y.ver}　
+                                    {rows.some((a) => lookup(a)?.sub !== y.sub)
+                                      ? y.sub + " "
+                                      : ""}
+                                    {x.quick ? y.name : "第" + y.num + "回"}
+                                    {["一般", "選寫"].includes(y.kind)
+                                      ? "（免）"
+                                      : ""}
+                                  </>
+                                ) : (
+                                  x.custom
+                                )}
+                                <small>
+                                  {schoolOf(x)?.name}{" "}
+                                  {y?.from && " · P." + y.from + "–" + y.to}
+                                </small>
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : null;
+                })}
+                <div className="row finish">
+                  <small>
+                    已執行 {done} / {rows.length}
+                  </small>
+                  {pending.length ? (
+                    <>
+                      <button
+                        onClick={() => {
+                          if (
+                            confirm(
+                              "將今天尚未執行的 " +
+                                pending.length +
+                                " 項安排延至各自下一個有效日？",
+                            ) &&
+                            move(pending, true, null)
+                          ) {
+                            date = today;
+                            save();
+                          }
+                        }}
+                      >
+                        延後安排
+                      </button>
+                      <button
+                        className="dark"
+                        onClick={() => {
+                          pending.forEach((x) => (x.done = true));
+                          save();
+                        }}
+                      >
+                        <Check />
+                        確認今日已執行
+                      </button>
+                    </>
+                  ) : (
+                    <b>今天已全部執行 ✦</b>
+                  )}
+                </div>
+              </>
+            ) : (
+              <div className="blankDay">
+                <svg viewBox="0 0 140 96" aria-hidden="true">
+                  <g
+                    stroke="currentColor"
+                    strokeWidth="3"
+                    fill="white"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M15 30Q44 19 70 35Q94 20 125 30V83Q95 75 70 89Q42 76 15 83Z" />
+                    <path d="M70 35V89M25 44L55 45M25 55L55 57M25 66L45 67M85 62L112 54M85 72L105 66" />
+                  </g>
+                  <path d="M95 1Q95 25 72 27Q95 29 95 52Q98 29 119 27Q98 25 95 1M51 0Q51 13 38 14Q51 15 51 28Q53 15 64 14Q53 13 51 0" />
+                </svg>
+                <h3>今天尚未安排評量</h3>
+                <button
+                  className="outline"
+                  onClick={() => {
+                    if (!books.length) return go(2);
+                    wSub = "全部科目";
+                    batch(today, "全部年級");
+                  }}
+                >
+                  {books.length ? "從評量庫安排" : "建立評量庫"} <ArrowRight />
+                </button>
+              </div>
+            )}
+            <div className="paperFoot">
+              <button onClick={() => go(3)}>
+                查看進度 <ArrowUpRight />
+              </button>
+              <button onClick={() => go(1)}>
+                {rows.length ? "調整安排" : "查看週計畫"} <ArrowUpRight />
+              </button>
+            </div>
+          </section>
+          <div className="notes">
+            <section className="paper bloom">
+              <div>
+                <button onClick={() => go(4)}>
+                  {exam} · {md(end)} <ArrowUpRight />
+                </button>
+                <h2>
+                  {calendarStatus ||
+                    (!ready ? "考程未定" : "剩餘 " + left.length + " 個評量日")}
+                </h2>
+                <div className="row">
+                  {[
+                    select(
+                      s.name,
+                      t.schools.map((a) => a.name),
+                      (v) => {
+                        si = t.schools.findIndex((a) => a.name === v);
+                        p = phaseAt(t.schools[si], g, today);
+                        render();
+                      },
+                      null,
+                    ),
+                    select(
+                      g,
+                      grades,
+                      (v) => {
+                        g = v;
+                        p = phaseAt(s, g, today);
+                        render();
+                      },
+                      null,
+                    ),
+                  ].map((v, i) => (
+                    <Fragment key={i}>{v}</Fragment>
+                  ))}
+                </div>
+              </div>
+              <svg viewBox="0 0 132 132" aria-label="考前自然日倒數">
+                <path
+                  d={
+                    Array.from({ length: 12 }, (_, i) => {
+                      const point = (a, r) =>
+                        [
+                          66 + r * Math.cos((a * Math.PI) / 6),
+                          66 + r * Math.sin((a * Math.PI) / 6),
+                        ].join(" ");
+                      return (
+                        (i ? "" : "M" + point(-0.5, 54)) +
+                        " Q" +
+                        point(i, 73) +
+                        " " +
+                        point(i + 0.5, 54)
+                      );
+                    }).join("") + "Z"
+                  }
+                  fill="white"
+                  stroke="currentColor"
+                  strokeWidth="3"
+                />
+                <text x="66" y="78" fontSize="44" fontWeight="700">
+                  {remaining ?? "✦"}
+                </text>
+                {remaining !== null && (
+                  <text x="66" y="101" fontSize="14">
+                    天後
+                  </text>
+                )}
+                <circle cx="66" cy="28" r="4" />
+              </svg>
+            </section>
+            <section className="paper strip">
+              <div className="paperHead">
+                <h2>本週</h2>
+                <button onClick={() => go(1)}>
+                  {md(days[0])} – {md(days[4])} <ArrowUpRight />
+                </button>
+              </div>
+              <div>
+                {days.map((d) => {
+                  const a = t.plans.filter((x) => x.date === d),
+                    v = [...new Set(a.map((x) => lookup(x)?.sub || x.custom))];
+                  return (
+                    <button
+                      key={d}
+                      onClick={() => jump(d)}
+                      className={d === today ? "marked" : ""}
+                      title={v.join("、") || sub(d).label || sub(d).sub}
+                    >
+                      <small>{week[wd(d)]}</small>
+                      <Stamp
+                        subject={
+                          v.length > 1 ? "多科" : v[0] || sub(d).sub || "休"
+                        }
+                      />
+                      <small>{+d.slice(-2)}</small>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    );
+  }
   function progress() {
     let core = items.filter(
         (x) => x.grade === g && applies(s, x) && eligible(x),
@@ -1710,87 +1997,119 @@ function App() {
             );
           })}
         </details>
-        <article>
-          <h3>
-            {s.name}　{g} · {phases[p]}考容量規劃
-          </h3>
-          <div className="capacity">
-            {[
-              "全期有效日",
-              "預定必寫",
-              "預定一般",
-              "預留閱讀日",
-              "剩餘空白彈性日",
-            ].map((v, i) => (
-              <div key={v}>
-                {v}
-                <h2>
-                  {
-                    [
-                      all.length,
-                      ...types
-                        .slice(0, 2)
-                        .map(
-                          (k) =>
-                            core.filter((x) => x.kind === k && how(x)).length,
-                        ),
-                      all.filter((d) => readingDay(sub(d).sub, on(d), lookup))
-                        .length,
-                      left.filter((d) => sub(d).sub === "彈性" && !on(d).length)
-                        .length,
-                    ][i]
-                  }
-                </h2>
-              </div>
-            ))}
-          </div>
-          {!ready ? (
-            "尚未設定完整考程，天數待確認"
-          ) : (
-            <p>
-              剩餘有效日 {left.length} 天 · 建議容量{" "}
-              {left.reduce((n, d) => n + limit(t, s, g, p, d), 0)}{" "}
-              回（含彈性日）
-            </p>
-          )}
-          {p === 1 && !s.dates[1] && !s.dates[7] && ready && (
-            <small>
-              期中日期未定，全期天數暫從開學計算，可在學期設定指定期末準備起日。
-            </small>
-          )}
-          {core.length > 0 ? (
-            <p>
-              目錄已執行 {core.filter((x) => how(x) === 2).length} 回 ·
-              已安排待執行 {core.filter((x) => how(x) === 1).length} 回 ·
-              未安排必寫{" "}
-              {core.filter((x) => x.kind === "必寫" && !how(x)).length} 回
-            </p>
-          ) : (
-            <p>本階段未建立適用目錄</p>
-          )}
-          {quick.length > 0 && (
-            <details open>
-              <summary>
-                簡易評量 · 已執行 {quick.filter((x) => x.done).length}{" "}
-                回，待執行 {quick.filter((x) => !x.done).length} 回
-              </summary>
-              {types.slice(0, 3).map((kind) => (
-                <p key={kind}>
-                  {priority(kind)} · 已執行{" "}
-                  {quick.filter((x) => x.done && x.quick.kind === kind).length}{" "}
-                  回 · 待執行{" "}
-                  {quick.filter((x) => !x.done && x.quick.kind === kind).length}{" "}
-                  回
-                </p>
+        <details className="compare">
+          <summary>考前容量與統計</summary>
+          <article>
+            <h3>
+              {s.name}　{g} · {phases[p]}考容量規劃
+            </h3>
+            <div className="capacity">
+              {[
+                "全期有效日",
+                "預定必寫",
+                "預定一般",
+                "預留閱讀日",
+                "剩餘空白彈性日",
+              ].map((v, i) => (
+                <div key={v}>
+                  {v}
+                  <h2>
+                    {
+                      [
+                        all.length,
+                        ...types
+                          .slice(0, 2)
+                          .map(
+                            (k) =>
+                              core.filter((x) => x.kind === k && how(x)).length,
+                          ),
+                        all.filter((d) => readingDay(sub(d).sub, on(d), lookup))
+                          .length,
+                        left.filter(
+                          (d) => sub(d).sub === "彈性" && !on(d).length,
+                        ).length,
+                      ][i]
+                    }
+                  </h2>
+                </div>
               ))}
-            </details>
-          )}
-          {core.some((x) => x.kind === "必寫") &&
-            core.every((x) => x.kind !== "必寫" || how(x) === 2) &&
-            quick.every((x) => x.done || x.quick.kind !== "必寫") && (
-              <p className="notice">✓ 本階段核心評量已完成</p>
+            </div>
+            {!ready ? (
+              "尚未設定完整考程，天數待確認"
+            ) : (
+              <p>
+                剩餘有效日 {left.length} 天 · 建議容量{" "}
+                {left.reduce((n, d) => n + limit(t, s, g, p, d), 0)}{" "}
+                回（含彈性日）
+              </p>
             )}
-        </article>
+            {p === 1 && !s.dates[1] && !s.dates[7] && ready && (
+              <small>
+                期中日期未定，全期天數暫從開學計算，可在學期設定指定期末準備起日。
+              </small>
+            )}
+            {core.length > 0 ? (
+              <p>
+                目錄已執行 {core.filter((x) => how(x) === 2).length} 回 ·
+                已安排待執行 {core.filter((x) => how(x) === 1).length} 回 ·
+                未安排必寫{" "}
+                {core.filter((x) => x.kind === "必寫" && !how(x)).length} 回
+              </p>
+            ) : (
+              <p>本階段未建立適用目錄</p>
+            )}
+            {quick.length > 0 && (
+              <details open>
+                <summary>
+                  簡易評量 · 已執行 {quick.filter((x) => x.done).length}{" "}
+                  回，待執行 {quick.filter((x) => !x.done).length} 回
+                </summary>
+                {types.slice(0, 3).map((kind) => (
+                  <p key={kind}>
+                    {priority(kind)} · 已執行{" "}
+                    {
+                      quick.filter((x) => x.done && x.quick.kind === kind)
+                        .length
+                    }{" "}
+                    回 · 待執行{" "}
+                    {
+                      quick.filter((x) => !x.done && x.quick.kind === kind)
+                        .length
+                    }{" "}
+                    回
+                  </p>
+                ))}
+              </details>
+            )}
+            {core.some((x) => x.kind === "必寫") &&
+              core.every((x) => x.kind !== "必寫" || how(x) === 2) &&
+              quick.every((x) => x.done || x.quick.kind !== "必寫") && (
+                <p className="notice">✓ 本階段核心評量已完成</p>
+              )}
+          </article>
+        </details>
+        {quick.length > 0 && (
+          <article>
+            <h3>快速安排</h3>
+            {[
+              ...new Set<string>(
+                quick.map((x) => x.quick.sub + " · " + x.quick.ver),
+              ),
+            ].map((k) => {
+              const set = quick
+                .filter((x) => x.quick.sub + " · " + x.quick.ver === k)
+                .sort((a, b) => a.date.localeCompare(b.date));
+              const last = set.filter((x) => x.done).at(-1),
+                next = set.find((x) => !x.done);
+              return (
+                <p key={k}>
+                  <b>{k}</b>　上次 {last?.quick.name || "—"}　待執行{" "}
+                  {next?.quick.name || "—"}
+                </p>
+              );
+            })}
+          </article>
+        )}
         {!core.length && (
           <button className="outline" onClick={() => go(2)}>
             前往評量目錄建立本階段評量 <ArrowRight />
@@ -1799,6 +2118,18 @@ function App() {
         {books.map((b) => {
           let list = core.filter((x) => x.book === b.id);
           if (!list.length) return null;
+          const lastItem = mine
+            .filter((a) => a.done && list.some((x) => a.item === x.id))
+            .sort((a, b) => a.date.localeCompare(b.date))
+            .at(-1);
+          const suggestion = list
+            .filter((x) => how(x) !== 2)
+            .sort(
+              (a, b) =>
+                types.indexOf(a.kind) - types.indexOf(b.kind) ||
+                Number(how(b)) - Number(how(a)) ||
+                a.num - b.num,
+            )[0];
           let { pending, free, gap } = capacity(
             list,
             mine,
@@ -1813,7 +2144,22 @@ function App() {
               <h3>
                 {g}　{version(b.ver)} {b.sub} · {b.title}
               </h3>
-              <p>學校教學進度　{s.notes[g + p + b.sub] || "未標記"}</p>
+              <p className="lastRound">
+                上次執行　
+                <b>{lastItem ? "第" + lookup(lastItem).num + "回" : "—"}</b>　
+                {suggestion
+                  ? "下一回建議　第" +
+                    suggestion.num +
+                    "回 · " +
+                    suggestion.kind
+                  : "已無待執行回次"}
+              </p>
+              <p>
+                剩餘必寫{" "}
+                {list.filter((x) => x.kind === "必寫" && how(x) !== 2).length}{" "}
+                回{" "}
+                {ready && " · 剩餘固定" + b.sub + "日 " + count(b.sub) + " 天"}
+              </p>
               {types.slice(0, 3).map((v, i) => {
                 let a = list.filter((x) => x.kind === v),
                   n = a.filter((x) => how(x) === 2).length;
@@ -1830,33 +2176,35 @@ function App() {
                   </p>
                 );
               })}
-              {ready && (
-                <p>
-                  固定時段尚可用 {free} 回 · 需安排 {pending} 回 ·{" "}
-                  {gap > 0 ? "不足" : "餘裕"} {Math.abs(gap)} 回
-                </p>
-              )}
               {ready && gap > 0 && (
                 <p className="notice">
                   尚差 {gap} 個時段，可視教學進度利用彈性日。
                 </p>
               )}
-              <p>
-                未安排必寫　
-                {list
-                  .filter((x) => !how(x) && x.kind === "必寫")
-                  .map((x) => "第" + x.num + "回")
-                  .join("、") || "無"}
-              </p>
-              <p>
-                已安排待執行　
-                {list
-                  .filter((x) => how(x) === 1)
-                  .map((x) => "第" + x.num + "回")
-                  .join("、") || "無"}
-              </p>
               <details>
                 <summary>查看各回狀態</summary>
+                <p>學校教學進度　{s.notes[g + p + b.sub] || "未標記"}</p>
+                {ready && (
+                  <p>
+                    固定時段尚可用 {free} 回 · 需安排 {pending} 回 ·{" "}
+                    {gap > 0 ? "不足" : "餘裕"} {Math.abs(gap)} 回
+                  </p>
+                )}
+                <p>
+                  未安排必寫　
+                  {list
+                    .filter((x) => !how(x) && x.kind === "必寫")
+                    .map((x) => "第" + x.num + "回")
+                    .join("、") || "無"}
+                </p>
+                <p>
+                  已安排待執行　
+                  {list
+                    .filter((x) => how(x) === 1)
+                    .map((x) => "第" + x.num + "回")
+                    .join("、") || "無"}
+                </p>
+
                 {list.map((x) => (
                   <p key={x.id}>
                     第{x.num}回 · {x.test}　{x.kind}　
@@ -2703,6 +3051,9 @@ function App() {
       case "學期設定": {
         body = (
           <>
+            <button type="button" className="outline" onClick={() => go(7)}>
+              個別清點與紀錄
+            </button>
             <div className="row">
               <button
                 type="button"
@@ -3319,10 +3670,15 @@ function App() {
             拾頁<span>備課手帳</span>
           </button>
           <nav>
-            {["今日", "計畫", "評量庫", "紀錄"].map((v, j) => {
-              const i = [5, 1, 2, 6][j];
+            {["今日", "計畫", "進度", "評量庫"].map((v, j) => {
+              const i = [5, 1, 3, 2][j];
               const active = i === 1 ? [0, 1, 3, 4].includes(page) : page === i;
-              const Icon = [ClipboardCheck, CalendarDays, BookOpen, History][j];
+              const Icon = [
+                ClipboardCheck,
+                CalendarDays,
+                ChartNoAxesColumn,
+                BookOpen,
+              ][j];
               return (
                 <button
                   key={v}
@@ -3355,34 +3711,43 @@ function App() {
         </div>
       </header>
       <main className={"wrap view" + page}>
-        {page === 5 || page === 6 ? (
-          <Desk
-            db={db}
-            t={t}
-            today={today}
-            history={page === 6}
-            save={save}
-            open={open}
-            redraw={render}
-            fast={() => fast(today, g)}
-            plan={() => go(1)}
-            board={() => {
-              everyone = true;
-              wGrade = "全部年級";
-              wSub = "全部科目";
-              wVer = "全部版本";
-              open("黑板", { date: today });
-            }}
-          />
+        {page === 5 ? (
+          notebook()
+        ) : page === 7 || page === 6 ? (
+          <>
+            <div className="row">
+              <button onClick={() => go(5)}>返回今日</button>
+              <button onClick={() => go(7)}>個別清點</button>
+              <button onClick={() => go(6)}>紀錄</button>
+            </div>
+            <Desk
+              db={db}
+              t={t}
+              today={today}
+              history={page === 6}
+              save={save}
+              open={open}
+              redraw={render}
+              fast={() => fast(today, g)}
+              plan={() => go(1)}
+              board={() => {
+                everyone = true;
+                wGrade = "全部年級";
+                wSub = "全部科目";
+                wVer = "全部版本";
+                open("黑板", { date: today });
+              }}
+            />
+          </>
         ) : (
           <>
-            {page !== 2 && (
+            {page !== 2 && page !== 3 && (
               <div className="planNav">
                 {tabs(
-                  ["週計畫", "月曆", "段考區間", "考前規劃", "進度總覽"],
+                  ["週計畫", "月曆", "段考區間", "考前規劃"],
                   page === 1 ? 0 : page === 0 ? mode + 1 : page === 4 ? 3 : 4,
                   (i) => {
-                    page = [1, 0, 0, 4, 3][i];
+                    page = [1, 0, 0, 4][i];
                     mode = i === 2 ? 1 : 0;
                     render();
                   },
@@ -3439,7 +3804,7 @@ function App() {
               </div>
               {page !== 2 && tabs(["期中考", "期末考"], p, changePhase)}
             </div>
-            {page !== 2 && (
+            {page !== 2 && page !== 3 && (
               <div className="actionbar">
                 <button
                   className="dark"

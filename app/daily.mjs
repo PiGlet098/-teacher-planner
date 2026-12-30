@@ -134,7 +134,7 @@ await click("儲存");
 assert.equal(await a.locator(".assignment").count(), 3);
 await a.locator(".weekFilters select").nth(1).selectOption("康軒");
 assert.equal(await a.locator(".assignment").count(), 1);
-await click("進度總覽");
+await click("進度");
 assert.equal(await a.locator("article progress").count(), 1);
 await a.clock.setFixedTime(new Date("2027-01-15T09:00Z"));
 await a.reload();
