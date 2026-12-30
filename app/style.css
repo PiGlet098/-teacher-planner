@@ -1943,3 +1943,44 @@ form a {
     display: none;
   }
 }
+
+@media screen {
+  html {
+    scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+  body {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+  header .wrap {
+    display: flex;
+    justify-content: space-between;
+  }
+  nav.mainDock {
+    position: fixed;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(94%, 540px);
+    padding: 5px;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0;
+    z-index: 6;
+    box-shadow: 0 3px 18px #19191918;
+  }
+  nav.mainDock button {
+    flex-direction: column;
+    gap: 3px;
+    font-size: 13px;
+    line-height: 1.25;
+    min-height: 56px;
+    padding: 5px 0;
+  }
+  nav.mainDock svg {
+    width: 20px;
+    height: 20px;
+  }
+  body .batchBar {
+    bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+}

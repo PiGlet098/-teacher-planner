@@ -88,7 +88,7 @@ const btn = (name) =>
   a.getByRole("button", { name, exact: true }).first().click();
 const open = async () => {
   await a.reload();
-  await btn("計畫");
+  await btn("每週");
   await a.waitForSelector(".wk");
 };
 await open();
@@ -169,7 +169,7 @@ await a
     buffer: Buffer.from(JSON.stringify(await storage())),
   });
 await a.waitForSelector(".todayDesk");
-await btn("計畫");
+await btn("每週");
 assert.match(await a.locator(".wkFoot").innerText(), /改寫第4回/);
 await a.setViewportSize({ width: 375, height: 800 });
 await cell.click();

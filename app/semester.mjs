@@ -37,8 +37,7 @@ const click = (name) =>
   a.getByRole("button", { name, exact: true }).first().click();
 const cell = (d) => a.locator('[data-date="' + d + '"]');
 const board = async () => {
-  await click("計畫");
-  await click("學期計畫");
+  await click("學期");
 };
 a.setDefaultTimeout(5000);
 await board();
@@ -112,11 +111,11 @@ await a.waitForTimeout(300);
 await a.reload();
 await board();
 assert.equal(await cell("2027-03-11").locator("b").innerText(), "數");
-await click("每週計畫");
+await click("每週");
 assert.match(await a.locator(".wkSheet thead").innerText(), /數/);
 await a.locator(".wkSheet thead .changeDay").nth(3).click();
 await a.locator(".subjectGrid button").first().click();
-await click("學期計畫");
+await click("學期");
 assert.equal(await cell("2027-03-11").locator("b").innerText(), "國");
 await cell("2027-03-10").click();
 await a.locator("form").getByText("放假與補課").click();

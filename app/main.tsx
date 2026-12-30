@@ -102,7 +102,7 @@ let ti = 0,
     grades.find((v) => v === localStorage.getItem("planner-grade")) ||
     grades[0],
   p = 0,
-  page = 5,
+  page = 7,
   mode = 0,
   date = "",
   modal = "",
@@ -299,7 +299,7 @@ function refreshDay() {
   if (localDate() !== today && !modal) {
     const follow = date === today;
     today = localDate();
-    if (follow || page === 5) locateToday();
+    if (follow || page === 7) locateToday();
     render();
   }
 }
@@ -671,7 +671,7 @@ function App() {
     p = i;
     reset();
   }
-  function go(i) {
+  function go(i, view = 0) {
     if (i === 5 || i === 7) {
       locateToday();
       work.mode = -1;
@@ -685,7 +685,8 @@ function App() {
       wVer = "全部版本";
     }
     page = i;
-    mode = 0;
+    mode = view;
+    window.scrollTo(0, 0);
     open();
   }
   function shift(n) {
@@ -1374,7 +1375,7 @@ function App() {
           <button
             onClick={() => {
               locateToday();
-              if (page !== 5) page = 1;
+              if (page !== 7) page = 1;
               open("黑板", { date: today });
             }}
           >
@@ -1517,7 +1518,7 @@ function App() {
     return (
       <>
         <div className="toolbar">
-          <h1>評量庫</h1>
+          <h1>評量目錄</h1>
           <div className="row">
             <button className="outline" onClick={() => open("批次匯入與匯出")}>
               <Upload />
@@ -3988,7 +3989,7 @@ function App() {
                         delete restored.lastBatch;
                       db = restored;
                       ti = si = p = mode = 0;
-                      page = 5;
+                      page = 7;
                       resetDesk();
                       locateToday();
                       everyone = false;
@@ -4053,26 +4054,30 @@ function App() {
     <>
       <header>
         <div className="wrap">
-          <button className="brand" onClick={() => go(5)}>
+          <button className="brand" onClick={() => go(7)}>
             <img src="./logo.svg" />
             拾頁<span>備課手帳</span>
           </button>
-          <nav>
-            {["今日", "計畫", "進度", "評量庫"].map((v, j) => {
-              const i = [5, 1, 3, 2][j];
-              const active = i === 1 ? [0, 1, 3, 4].includes(page) : page === i;
+          <nav className="mainDock" aria-label="主要導覽">
+            {["登記", "每週", "進度", "目錄", "學期"].map((v, j) => {
+              const i = [7, 1, 3, 2, 0][j];
+              const active =
+                page === i ||
+                (i === 7 && page === 6) ||
+                (i === 0 && page === 4);
               const Icon = [
                 ClipboardCheck,
                 CalendarDays,
                 ChartNoAxesColumn,
                 BookOpen,
+                CalendarRange,
               ][j];
               return (
                 <button
                   key={v}
                   aria-current={active ? "page" : undefined}
                   className={active ? "current" : ""}
-                  onClick={() => go(i)}
+                  onClick={() => go(i, i === 0 ? 1 : 0)}
                 >
                   <Icon />
                   {v}
@@ -4099,14 +4104,19 @@ function App() {
         </div>
       </header>
       <main className={"wrap view" + page}>
-        {page === 5 ? (
-          notebook()
-        ) : page === 7 || page === 6 ? (
+        {page === 7 || page === 6 ? (
           <>
-            <div className="row">
-              <button onClick={() => go(5)}>返回今日</button>
-              <button onClick={() => go(7)}>個別清點</button>
-              <button onClick={() => go(6)}>紀錄</button>
+            <div className="toolbar">
+              <h1>評量登記</h1>
+              {page === 6 ? (
+                <button className="outline" onClick={() => go(7)}>
+                  返回登記
+                </button>
+              ) : (
+                <button className="outline" onClick={() => go(6)}>
+                  歷史紀錄
+                </button>
+              )}
             </div>
             <Desk
               db={db}
@@ -4129,16 +4139,12 @@ function App() {
           </>
         ) : (
           <>
-            {page !== 2 && page !== 3 && (
+            {(page === 0 || page === 4) && (
               <div className="planNav">
                 {tabs(
-                  ["每週計畫", "月曆", "學期計畫", "考前規劃"],
-                  page === 1 ? 0 : page === 0 ? mode + 1 : page === 4 ? 3 : 4,
-                  (i) => {
-                    page = [1, 0, 0, 4][i];
-                    mode = i === 2 ? 1 : 0;
-                    render();
-                  },
+                  ["週期表", "月曆", "考前規劃"],
+                  semester ? 0 : page === 4 ? 2 : 1,
+                  (i) => go(i === 2 ? 4 : 0, i === 0 ? 1 : 0),
                 )}
               </div>
             )}
