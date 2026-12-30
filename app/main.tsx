@@ -88,7 +88,9 @@ let verified = localStorage.getItem("planner-verified") || "";
 let lastBackup = localStorage.getItem("planner-backup-date") || "尚未備份";
 let ti = 0,
   si = 0,
-  g = grades[0],
+  g =
+    grades.find((v) => v === localStorage.getItem("planner-grade")) ||
+    grades[0],
   p = 0,
   page = 5,
   mode = 0,
@@ -102,7 +104,9 @@ let ti = 0,
   revision = db.revision,
   sequence = 0,
   writes = Promise.resolve();
+let weekOffset = 0;
 function locateToday() {
+  weekOffset = 0;
   const name = db.terms[ti]?.schools[si]?.name;
   today = localDate();
   ({ ti, si } = locate(db, today, name));
@@ -906,6 +910,22 @@ function App() {
         : courses.includes(scheduled)
           ? scheduled
           : "數學";
+    if (!chosen && page !== 7) {
+      const version = first.versions[gr + sub]?.ver;
+      open("選回次", {
+        grade: gr,
+        sub,
+        date: d,
+        ver: ["翰林", "康軒", "南一"].includes(version)
+          ? version
+          : ["翰林", "康軒", "南一"].find((v) =>
+              books.some((b) => b.grade === gr && b.sub === sub && b.ver === v),
+            ) || "翰林",
+        item: "",
+        num: "",
+      });
+      return;
+    }
     open("快速安排", {
       date: d,
       grade: gr,
@@ -1008,10 +1028,7 @@ function App() {
           y.ver +
           " " +
           (x.quick ? y.name : "第" + y.num + "回 " + y.name) +
-          " P." +
-          y.from +
-          "–" +
-          y.to
+          (y.from ? " P." + y.from + "–" + y.to : "")
       : x.custom;
   }
   function group(rows) {
@@ -1022,10 +1039,14 @@ function App() {
       const key = JSON.stringify([
         x.grade,
         x.item || x.quick || x.custom,
-        a.dates,
-        slot(t, a, x.grade, p, x.date).sub,
-        a.notes[x.grade + p + y?.sub],
-        x.done,
+        ...(page === 5
+          ? []
+          : [
+              a.dates,
+              slot(t, a, x.grade, p, x.date).sub,
+              a.notes[x.grade + p + y?.sub],
+              x.done,
+            ]),
       ]);
       const prev = grouped.get(key);
       if (prev && !prev.some((z) => z.school === x.school)) prev.push(x);
@@ -1243,8 +1264,10 @@ function App() {
                                         : y.name + " · " + y.test}
                                     </small>
                                     <small>
-                                      {y.title && y.title + " · "}P.{y.from}–
-                                      {y.to} · {priority(y.kind)}
+                                      {y.title && y.title + " · "}
+                                      {y.from &&
+                                        "P." + y.from + "–" + y.to + " ·"}{" "}
+                                      {priority(y.kind)}
                                     </small>
                                   </span>
                                 ) : (
@@ -1352,7 +1375,7 @@ function App() {
                     y = lookup(x);
                   return (
                     <p key={x.id}>
-                      {across && (
+                      {across && page !== 5 && (
                         <small>
                           {rows.map((z) => schoolOf(z).name).join("、")}　
                         </small>
@@ -1362,7 +1385,7 @@ function App() {
                           {boardSubjects.length > 1 ? y.sub + "　" : ""}
                           {y.ver}　{x.quick ? y.name : "第" + y.num + "回"}
                           {types.slice(1, 3).includes(y.kind) ? "（免）" : ""}
-                          　P.{y.from}–{y.to}
+                          {y.from && "　P." + y.from + "–" + y.to}
                         </>
                       ) : (
                         x.custom
@@ -1672,8 +1695,22 @@ function App() {
     const rows = t.plans
       .filter((x) => x.date === today)
       .sort((a, b) => grades.indexOf(a.grade) - grades.indexOf(b.grade));
+    const clusters = new Map<string, any[]>();
+    for (const x of rows) {
+      const key = JSON.stringify([
+        x.grade,
+        x.item || x.quick || x.custom,
+        !!x.done,
+      ]);
+      const group = clusters.get(key);
+      if (!group) clusters.set(key, [x]);
+      else if (group.some((a) => a.school === x.school))
+        clusters.set(x.id, [x]);
+      else group.push(x);
+    }
+    const grouped = [...clusters.values()];
     const pending = rows.filter((x) => !x.done);
-    const done = rows.length - pending.length;
+    const done = grouped.filter((a) => a[0].done).length;
     const fixed = sub(today);
     const subject =
       [
@@ -1687,11 +1724,47 @@ function App() {
       date = d;
       p = phaseAt(s, g, d);
     };
-    const exam = upperSix ? "畢業考" : phases[p] + "考";
+    const dates = t.schools
+      .map((sc) => ({ ...period(sc, grades[0], p), sc }))
+      .filter((x) => x.end)
+      .sort((a, b) => a.end.localeCompare(b.end));
+    const next = dates.filter((x) => (x.last || x.end) >= today);
+    const first = next[0],
+      lastDay = next.at(-1)?.end;
+    const span = (ns: number[]) =>
+      Math.min(...ns) === Math.max(...ns)
+        ? String(ns[0])
+        : Math.min(...ns) + "–" + Math.max(...ns);
     const remaining =
-      end && !calendarStatus
-        ? Math.round((Date.parse(end) - Date.parse(today)) / 86400000)
+      first && first.end > today
+        ? span(
+            next.map((x) =>
+              Math.round((Date.parse(x.end) - Date.parse(today)) / 86400000),
+            ),
+          )
         : null;
+    const schoolDays = next.flatMap((x) =>
+      grades
+        .slice(0, p && !x.sc.upper ? 3 : 4)
+        .map((gr) => stats(t, x.sc, gr, p, today).left.length),
+    );
+    const early = dates.filter((x) => x.end < dates.at(-1).end);
+    const grad = p
+      ? t.schools
+          .filter((sc) => !sc.upper)
+          .map((sc) => period(sc, grades[3], 1).end)
+          .filter(Boolean)
+          .sort()[0]
+      : null;
+    const days = Array.from({ length: 5 }, (_, i) =>
+      add(monday(today), weekOffset * 7 + i),
+    );
+    const shiftStrip = (n) => {
+      weekOffset += n;
+      render();
+    };
+    let startX = 0,
+      startY = 0;
     return (
       <div className="todayDesk">
         <div className="dateLine">
@@ -1739,20 +1812,22 @@ function App() {
             {rows.length ? (
               <>
                 {grades.map((gr) => {
-                  const set = rows.filter((x) => x.grade === gr);
+                  const set = grouped.filter((a) => a[0].grade === gr);
                   return set.length ? (
                     <div className="gradeLine" key={gr}>
                       <b>{gr}</b>
                       <div>
-                        {set.map((x) => {
-                          const y = lookup(x);
+                        {set.map((group) => {
+                          const x = group[0],
+                            y = lookup(x);
                           return (
                             <div className="roundLine" key={x.id}>
                               <button
                                 aria-label={x.done ? "取消已執行" : "確認執行"}
                                 aria-pressed={!!x.done}
                                 onClick={() => {
-                                  x.done = !x.done;
+                                  const value = !x.done;
+                                  group.forEach((z) => (z.done = value));
                                   save();
                                 }}
                               >
@@ -1774,8 +1849,13 @@ function App() {
                                   x.custom
                                 )}
                                 <small>
-                                  {schoolOf(x)?.name}{" "}
-                                  {y?.from && " · P." + y.from + "–" + y.to}
+                                  {y?.num && y.name}
+                                  {y?.from &&
+                                    (y.num ? " · " : "") +
+                                      "P." +
+                                      y.from +
+                                      "–" +
+                                      y.to}
                                 </small>
                               </span>
                             </div>
@@ -1787,7 +1867,7 @@ function App() {
                 })}
                 <div className="row finish">
                   <small>
-                    已執行 {done} / {rows.length}
+                    已執行 {done} / {grouped.length}
                   </small>
                   {pending.length ? (
                     <>
@@ -1796,7 +1876,7 @@ function App() {
                           if (
                             confirm(
                               "將今天尚未執行的 " +
-                                pending.length +
+                                (grouped.length - done) +
                                 " 項安排延至各自下一個有效日？",
                             ) &&
                             move(pending, true, null)
@@ -1864,38 +1944,34 @@ function App() {
             <section className="paper bloom">
               <div>
                 <button onClick={() => go(4)}>
-                  {exam} · {md(end)} <ArrowUpRight />
+                  {phases[p]}考 {first && md(first.end)}
+                  {first && first.end !== lastDay ? "–" + md(lastDay) : ""}{" "}
+                  <ArrowUpRight />
                 </button>
                 <h2>
-                  {calendarStatus ||
-                    (!ready ? "考程未定" : "剩餘 " + left.length + " 個評量日")}
+                  {!dates.length
+                    ? "考程未定"
+                    : !first
+                      ? "考試已結束"
+                      : remaining === null
+                        ? "考試進行中"
+                        : "還有 " + span(schoolDays) + " 個上課日"}
                 </h2>
-                <div className="row">
-                  {[
-                    select(
-                      s.name,
-                      t.schools.map((a) => a.name),
-                      (v) => {
-                        si = t.schools.findIndex((a) => a.name === v);
-                        p = phaseAt(t.schools[si], g, today);
-                        render();
-                      },
-                      null,
-                    ),
-                    select(
-                      g,
-                      grades,
-                      (v) => {
-                        g = v;
-                        p = phaseAt(s, g, today);
-                        render();
-                      },
-                      null,
-                    ),
-                  ].map((v, i) => (
-                    <Fragment key={i}>{v}</Fragment>
-                  ))}
-                </div>
+                {early.map((x) => (
+                  <small key={x.sc.id}>
+                    {x.sc.name} {md(x.end)} 先考
+                    <br />
+                  </small>
+                ))}
+                {grad && (
+                  <small>
+                    六年級畢業考 {md(grad)}
+                    <br />
+                  </small>
+                )}
+                {dates.length < t.schools.length && dates.length > 0 && (
+                  <small>部分考程未定</small>
+                )}
               </div>
               <svg viewBox="0 0 132 132" aria-label="考前自然日倒數">
                 <path
@@ -1919,7 +1995,12 @@ function App() {
                   stroke="currentColor"
                   strokeWidth="3"
                 />
-                <text x="66" y="78" fontSize="44" fontWeight="700">
+                <text
+                  x="66"
+                  y="78"
+                  fontSize={(remaining?.length || 0) > 3 ? 28 : 42}
+                  fontWeight="700"
+                >
                   {remaining ?? "✦"}
                 </text>
                 {remaining !== null && (
@@ -1930,29 +2011,61 @@ function App() {
                 <circle cx="66" cy="28" r="4" />
               </svg>
             </section>
-            <section className="paper strip">
+            <section
+              className="paper strip"
+              onTouchStart={(e) => {
+                startX = e.touches[0].clientX;
+                startY = e.touches[0].clientY;
+              }}
+              onTouchEnd={(e) => {
+                const dx = e.changedTouches[0].clientX - startX;
+                if (
+                  Math.abs(dx) > 45 &&
+                  Math.abs(dx) >
+                    Math.abs(e.changedTouches[0].clientY - startY) * 1.4
+                )
+                  shiftStrip(dx < 0 ? 1 : -1);
+              }}
+            >
               <div className="paperHead">
-                <h2>本週</h2>
-                <button onClick={() => go(1)}>
-                  {md(days[0])} – {md(days[4])} <ArrowUpRight />
-                </button>
+                <h2>
+                  {weekOffset ? (
+                    <button onClick={() => shiftStrip(-weekOffset)}>
+                      回本週
+                    </button>
+                  ) : (
+                    "本週"
+                  )}
+                </h2>
+                <div className="row stripNav">
+                  <button aria-label="上一週" onClick={() => shiftStrip(-1)}>
+                    <ChevronLeft />
+                  </button>
+                  <button onClick={() => jump(days[0])}>
+                    {md(days[0])} – {md(days[4])}
+                  </button>
+                  <button aria-label="下一週" onClick={() => shiftStrip(1)}>
+                    <ChevronRight />
+                  </button>
+                </div>
               </div>
               <div>
                 {days.map((d) => {
-                  const a = t.plans.filter((x) => x.date === d),
+                  const preview = slot(t, s, g, phaseAt(s, g, d), d),
+                    a = t.plans.filter((x) => x.date === d),
                     v = [...new Set(a.map((x) => lookup(x)?.sub || x.custom))];
                   return (
                     <button
                       key={d}
                       onClick={() => jump(d)}
                       className={d === today ? "marked" : ""}
-                      title={v.join("、") || sub(d).label || sub(d).sub}
+                      title={v.join("、") || preview.label || preview.sub}
                     >
                       <small>{week[wd(d)]}</small>
                       <Stamp
                         subject={
-                          (t.daySubjects?.[d] && sub(d).sub) ||
-                          (v.length > 1 ? "多科" : v[0] || sub(d).sub || "休")
+                          (t.daySubjects?.[d] && preview.sub) ||
+                          (v.length > 1 ? "多科" : v[0] || preview.sub || "休")
                         }
                       />
                       <small>{+d.slice(-2)}</small>
@@ -2419,6 +2532,163 @@ function App() {
         };
         break;
       }
+      case "選回次": {
+        const list = items
+          .filter(
+            (x) =>
+              x.grade === o.grade &&
+              x.sub === o.sub &&
+              x.ver === o.ver &&
+              eligible(x),
+          )
+          .sort((a, b) => a.num - b.num);
+        const chosen = list.find((x) => x.id === o.item);
+        const change = (k, v) => {
+          o[k] = v;
+          o.item = "";
+          o.num = "";
+          render();
+        };
+        const options = (k, values) => (
+          <div className="fastOptions">
+            {values.map((v) => (
+              <button
+                type="button"
+                key={v}
+                aria-pressed={o[k] === v}
+                onClick={() => change(k, v)}
+              >
+                {v}
+              </button>
+            ))}
+          </div>
+        );
+        body = (
+          <div className="fastForm">
+            <div className="row">
+              <strong>{md(o.date)}</strong>
+              {select(o.sub, courses, (v) => change("sub", v))}
+            </div>
+            {options("grade", grades)}
+            {options("ver", ["翰林", "康軒", "南一"])}
+            {list.length ? (
+              <label>
+                回數
+                <select
+                  aria-label="回數"
+                  value={o.item}
+                  onChange={(e) => {
+                    o.item = e.target.value;
+                    render();
+                  }}
+                >
+                  <option value="">選擇回數</option>
+                  {list.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      第{x.num}回 · {x.name}
+                      {new Set(list.map((y) => y.book)).size > 1
+                        ? " · " + x.title
+                        : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <>
+                {field("回數", o, "num", "number", true)}
+                <small>本階段沒有適用目錄，直接填回數即可。預設必寫。</small>
+              </>
+            )}
+            {chosen && (
+              <div className="lastRound">
+                <b>
+                  第{chosen.num}回　{chosen.name}
+                </b>
+                <p>
+                  {chosen.test} · P.{chosen.from}–{chosen.to} ·{" "}
+                  {priority(chosen.kind)}
+                </p>
+              </div>
+            )}
+            <button
+              type="button"
+              className="moreEntry"
+              onClick={() => {
+                fast(o.date, o.grade, s);
+                draft.quick.sub = o.sub;
+                draft.quick.ver = o.ver;
+              }}
+            >
+              其他安排與手動輸入 <ArrowRight />
+            </button>
+          </div>
+        );
+        submit = () => {
+          if (list.length && !chosen) return alertFalse("請選擇回數");
+          if (!chosen && !/^[1-9]\d*$/.test(o.num))
+            return alertFalse("請輸入回數");
+          const matches = t.schools.filter(
+            (sc) => sc.versions[o.grade + o.sub]?.ver === o.ver,
+          );
+          const dest = (
+            matches.length
+              ? matches
+              : t.schools.filter((sc) => !sc.versions[o.grade + o.sub]?.ver)
+          ).filter((sc) => allowed(sc, o.grade, o.date));
+          if (!dest.length)
+            return alertFalse(
+              "當天沒有可安排此版本的班級，請確認日期與版本設定。",
+            );
+          const name = "第" + o.num + "回";
+          if (
+            t.plans.some(
+              (x) =>
+                x.p === p &&
+                dest.some((a) => a.id === x.school) &&
+                x.grade === o.grade &&
+                (chosen
+                  ? x.item === chosen.id
+                  : x.quick?.name === name &&
+                    x.quick.sub === o.sub &&
+                    x.quick.ver === o.ver),
+            ) &&
+            !confirm("這回已安排過，仍要再次安排？")
+          )
+            return false;
+          for (const sc of dest)
+            t.plans.push({
+              id: uid(),
+              date: o.date,
+              grade: o.grade,
+              school: sc.id,
+              p,
+              subject: o.sub,
+              done: false,
+              ...(chosen
+                ? { item: chosen.id }
+                : {
+                    quick: {
+                      name,
+                      sub: o.sub,
+                      ver: o.ver,
+                      kind: "必寫",
+                      from: "",
+                      to: "",
+                    },
+                  }),
+            });
+          g = o.grade;
+          localStorage.setItem("planner-grade", g);
+          if (!dest.includes(s)) si = t.schools.indexOf(dest[0]);
+          date = o.date;
+          wGrade = "全部年級";
+          wSub = "全部科目";
+          wVer = "全部版本";
+          everyone = true;
+          combine = true;
+        };
+        break;
+      }
       case "快速安排": {
         const q = o.quick,
           prev = t.plans.find((x) => x.id === o.id);
@@ -2484,8 +2754,8 @@ function App() {
             </div>
             {field("單元或回次", q, "name", "text", true)}
             <div className="pair">
-              {field("起始頁", q, "from", "number", true)}
-              {field("結束頁", q, "to", "number", true)}
+              {field("起始頁", q, "from", "number", !prev || !!q.to)}
+              {field("結束頁", q, "to", "number", !prev || !!q.from)}
             </div>
             {field("安排日期", o, "date", "date", true)}
             {field("備註（選填）", q, "note")}
@@ -2522,7 +2792,13 @@ function App() {
           </button>
         );
         submit = () => {
-          if (!q.name || !q.ver || +q.from > +q.to || !o.targets.length)
+          if (
+            !q.name ||
+            !q.ver ||
+            !!q.from !== !!q.to ||
+            +q.from > +q.to ||
+            !o.targets.length
+          )
             return alertFalse("請確認學校、名稱及頁數");
           const dest = t.schools.filter((a) => o.targets.includes(a.id));
           const invalid = dest.find((a) => !allowed(a, o.grade, o.date));
@@ -3714,7 +3990,7 @@ function App() {
           }}
         >
           <div className="toolbar">
-            <h2>{modal}</h2>
+            <h2>{modal === "選回次" ? "快速安排" : modal}</h2>
             <button type="button" aria-label="關閉" onClick={() => open()}>
               <X />
             </button>
@@ -3875,6 +4151,7 @@ function App() {
                         return;
                       }
                       g = v;
+                      localStorage.setItem("planner-grade", g);
                       render();
                     },
                     <GraduationCap />,

@@ -845,3 +845,63 @@
     font-size: 14px;
   }
 }
+.strip {
+  touch-action: pan-y pinch-zoom;
+}
+.strip .stripNav {
+  gap: 3px;
+  flex-wrap: nowrap;
+}
+.strip .stripNav button {
+  padding: 6px;
+  min-height: 38px;
+}
+.strip .paperHead {
+  gap: 3px;
+}
+.strip .paperHead h2 button {
+  padding: 6px;
+}
+.bloom small {
+  color: #606060;
+}
+.fastOptions {
+  display: flex;
+  gap: 6px;
+}
+.fastOptions button {
+  flex: 1;
+  padding: 8px 2px;
+  font-size: 15px;
+  background: #f2f2f2;
+  border-radius: 13px;
+  min-height: 44px;
+}
+.fastOptions [aria-pressed="true"] {
+  background: #191919;
+  color: white;
+}
+.fastForm {
+  display: grid;
+  gap: 15px;
+}
+.fastForm .row {
+  justify-content: space-between;
+}
+.fastForm .lastRound p {
+  margin: 6px 0 0;
+  font-size: 15px;
+}
+.fastForm .moreEntry {
+  font-size: 14px;
+  color: #666;
+}
+@media (max-width: 360px) {
+  .fastOptions button {
+    font-size: 13px;
+  }
+  .strip .stripNav button {
+    padding: 4px;
+    font-size: 12px;
+  }
+}

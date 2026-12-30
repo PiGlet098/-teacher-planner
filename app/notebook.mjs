@@ -6,11 +6,12 @@ const click = (name) =>
   a.getByRole("button", { name, exact: true }).first().click();
 await a.clock.setFixedTime(new Date("2026-12-30T09:00Z"));
 await a.reload();
-assert.match(await a.locator(".bloom").innerText(), /8 個評量日/);
+assert.match(await a.locator(".bloom").innerText(), /8 個上課日/);
 assert.equal(await a.locator(".bloom text").first().textContent(), "13");
 assert.equal(await a.locator(".tally").count(), 0);
 for (const ver of ["康軒", "翰林"]) {
   await click("快速安排");
+  await click("其他安排與手動輸入");
   const field = (v) => a.locator("form").getByLabel(v, { exact: true }).first();
   await field("教材版本").selectOption(ver);
   await field("單元或回次").fill("第45回");

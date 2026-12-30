@@ -61,6 +61,7 @@ for (let [width, height] of [
 }
 await nav("今日");
 await click("快速安排");
+await click("其他安排與手動輸入");
 await ctrl("年級").selectOption("六年級");
 await ctrl("教材版本").selectOption("翰林");
 await ctrl("單元或回次").fill("比例尺總複習");
