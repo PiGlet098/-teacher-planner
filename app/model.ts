@@ -74,10 +74,12 @@ export function term(name = "115 學年度 下學期", initial = false) {
 }
 export function period(s, g, p) {
   let [start, m, me, f, fe, h, he, a, b] = s.dates,
-    six = g === grades[3];
+    six = !s.upper && g === grades[3];
   let end = p ? (six ? h : f) : m;
   return {
-    start: p ? (six && b) || a || (m && add(me || m, 1)) : start,
+    start: p
+      ? (six && b) || a || (m ? add(me || m, 1) : end ? start : "")
+      : start,
     end,
     last: p ? (six ? he : fe) : me,
   };
@@ -85,18 +87,28 @@ export function period(s, g, p) {
 export function slot(t, s, g, p, d) {
   let { start, end, last } = period(s, g, p),
     i = wd(d);
+  if (p && s.dates[1] && d >= s.dates[1] && d <= (s.dates[2] || s.dates[1]))
+    return { sub: "考試", label: "期中考" };
   if (end && d >= end && d <= (last || end))
     return {
       sub: "考試",
-      label: p && g === grades[3] ? "畢業考" : phases[p] + "考",
+      label: p && !s.upper && g === grades[3] ? "畢業考" : phases[p] + "考",
     };
+  const club = t.club?.[d];
+  if (club?.type === "停排")
+    return { sub: "停排", label: club.label || "安親停排" };
   let e = s.events[g + d] || s.events[d];
   if (e && !subjects.includes(e.sub)) return e;
-  if (i > 4 || !start || !end || d < start || d >= end) return {};
-  if (e) return e;
+  if (i > 4 || !start || !end || d < start || d >= end)
+    return { label: s.activities?.[d] || club?.label };
+  const label = [s.activities?.[d], club?.label || club?.type]
+    .filter(Boolean)
+    .join(" · ");
+  if (e) return { ...e, label: [e.label, label].filter(Boolean).join(" · ") };
+  if (club?.type === "營業") return { sub: t.schedule[i], label };
   return s.courses[i]
     ? { sub: "停排", label: s.courses[i] }
-    : { sub: t.schedule[i] };
+    : { sub: t.schedule[i], label };
 }
 export function stats(t, s, g, p, today) {
   let { start, end } = period(s, g, p);
@@ -116,17 +128,28 @@ export function status(plans, id) {
 }
 
 // 同一天的不同版本可以並行，已排妥的回次無須再占用一個空白日。
-export function capacity(list, plans, left, subject, subjectAt, lookup) {
+export function capacity(
+  list,
+  plans,
+  left,
+  subject,
+  subjectAt,
+  lookup,
+  available = (d) => 1,
+) {
   const fixed = left.filter((d) => subjectAt(d) === subject);
-  const occupied = new Set(
-    plans
-      .filter((x) => {
-        const y = lookup(x);
-        return !y || y.ver === list[0].ver || y.sub !== subject;
-      })
-      .map((x) => x.date),
+  const occupied = plans
+    .filter((x) => {
+      const y = lookup(x);
+      return !y || y.ver === list[0].ver || y.sub !== subject;
+    })
+    .map((x) => x.date);
+  const free = fixed.reduce(
+    (total, d) =>
+      total +
+      Math.max(0, available(d) - occupied.filter((day) => day === d).length),
+    0,
   );
-  const free = fixed.filter((d) => !occupied.has(d)).length;
   const pending = list.filter(
     (y) =>
       y.kind === "必寫" &&
@@ -138,7 +161,163 @@ export function readingDay(subject, plans, lookup) {
   return (
     subject === "閱讀" ||
     plans.some((x) =>
-      x.item ? lookup(x)?.sub === "閱讀" : x.custom === "閱讀評量",
+      x.item || x.quick ? lookup(x)?.sub === "閱讀" : x.custom === "閱讀評量",
     )
+  );
+}
+export const upperName = "115 學年度 上學期";
+export const courses = ["國語", "數學", "自然", "社會", "閱讀"];
+export const defaultLimits = {
+  一般放學: 1,
+  半天放學: 1,
+  安親複習: 1,
+  彈性日: 1,
+  考前複習: 1,
+};
+const upperHolidays = {
+  "2026-09-25": "中秋節",
+  "2026-09-28": "教師節",
+  "2026-10-09": "國慶補假",
+  "2026-10-26": "光復節補假",
+  "2026-12-25": "行憲紀念日",
+  "2027-01-01": "元旦",
+};
+export function migrate(db) {
+  // Only seed once. Never replace a term, school, date, event or plan already supplied by the teacher.
+  if (!db.upper115) {
+    const upper = db.terms.find((t) =>
+      /^115(?:學年度|學年)?(?:上|第一|第1|一)學期/.test(
+        t.name.replaceAll(" ", ""),
+      ),
+    );
+    {
+      const a = term(upperName);
+      a.schools.forEach((s: any, i) => {
+        s.tentative = false;
+        s.dates[0] = "2026-08-31";
+        s.dates[3] = "2027-01-12";
+        s.dates[4] = "2027-01-13";
+        for (const [d, label] of Object.entries(upperHolidays))
+          s.events[d] = { sub: "休假", label };
+        s.events["2027-01-20"] = { sub: "停排", label: "休業式" };
+        for (const d of range("2027-01-21", "2027-02-10"))
+          s.events[d] = { sub: "休假", label: "寒假" };
+        if (i === 3) {
+          s.dates[1] = "2026-11-04";
+          s.dates[2] = "2026-11-05";
+          s.events["2026-11-16"] = { sub: "休假", label: "運動會補假" };
+          s.activities = {
+            "2026-09-12": "親師座談會",
+            "2026-11-11": "運動會預演預賽",
+            "2026-11-12": "國小運動會",
+            "2026-11-14": "全校運動會",
+            "2027-01-14": "榮譽卡摸彩",
+            "2027-01-15": "中高年級路跑",
+          };
+        }
+      });
+      if (!upper) db.terms.push(a);
+      else
+        for (const seed of a.schools as any[]) {
+          const sc = upper.schools.find((x) =>
+            x.name.includes(seed.name.slice(0, 2)),
+          );
+          if (!sc) continue;
+          for (const [from, to] of [
+            [0, 0],
+            [1, 2],
+            [3, 4],
+          ]) {
+            if (!sc.dates[from] && !sc.dates[to]) {
+              sc.dates[from] = seed.dates[from];
+              sc.dates[to] = seed.dates[to];
+            }
+          }
+          sc.events = { ...seed.events, ...sc.events };
+          sc.activities = { ...seed.activities, ...sc.activities };
+        }
+    }
+    db.upper115 = true;
+  }
+  db.terms.forEach(initTerm);
+  return db;
+}
+export function initTerm(t) {
+  t.club ??= {};
+  t.limits ??= {};
+  for (const s of t.schools) {
+    s.upper =
+      /上學期|第一學期|第1學期|學年上|年度上/.test(
+        t.name.replaceAll(" ", ""),
+      ) ||
+      (!/下學期|第二學期/.test(t.name) && +s.dates[0]?.slice(5, 7) >= 7);
+    s.versions ??= {};
+    s.activities ??= {};
+  }
+}
+export function locate(db, d, schoolName = "") {
+  const choices = db.terms
+    .map((t, i) => {
+      const s = t.schools.find((s) => s.name === schoolName) || t.schools[0];
+      const year = Number(t.name.match(/^\d+/)?.[0]);
+      const start =
+        s.dates[0] ||
+        t.schools.find((a) => a.dates[0])?.dates[0] ||
+        (year
+          ? String(year + (year < 1000 ? 1911 : 0) + (s.upper ? 0 : 1)) +
+            (s.upper ? "-08-01" : "-02-01")
+          : "");
+      return { start, i, s };
+    })
+    .filter((x) => x.start)
+    .sort((a, b) => a.start.localeCompare(b.start));
+  const current = choices.filter((x) => x.start <= d).pop() ||
+    choices[0] || { i: 0, s: db.terms[0].schools[0] };
+  return { ti: current.i, si: db.terms[current.i].schools.indexOf(current.s) };
+}
+export function phaseAt(s, g, d) {
+  const [, m, me, f, , , , a, b] = s.dates;
+  return Number(
+    m
+      ? d > (me || m)
+      : (!s.upper && g === grades[3] && b) || a
+        ? d >= period(s, g, 1).start
+        : !!(f || period(s, g, 1).end),
+  );
+}
+export function applies(s, x) {
+  const v = s.versions?.[x.grade + x.sub]?.ver;
+  return !v || x.ver === v;
+}
+export function limit(t, s, g, p, d) {
+  const v = slot(t, s, g, p, d).sub;
+  if (!subjects.includes(v)) return 0;
+  const custom = t.club?.[d]?.type;
+  const type =
+    custom && custom !== "營業"
+      ? custom
+      : v === "彈性"
+        ? "彈性日"
+        : wd(d) === 2 || (wd(d) === 4 && grades.indexOf(g) < 2)
+          ? "半天放學"
+          : "一般放學";
+  return Number(t.limits?.[g]?.[type] ?? defaultLimits[type] ?? 1);
+}
+export function nextDate(t, s, x) {
+  const { end } = period(s, x.grade, x.p);
+  return range(add(x.date, 1), end).find((d) =>
+    subjects.includes(slot(t, s, x.grade, x.p, d).sub),
+  );
+}
+export function rank(x, s, p, plans) {
+  const note = s.notes[x.grade + p + x.sub] || "";
+  const match =
+    [x.name, x.test].some(
+      (v) => v && (note.includes(v) || (note && v.includes(note))),
+    ) ||
+    note === x.unit ||
+    note === "第" + x.unit + "單元";
+  return (
+    (status(plans, x.id) ? 10 : 0) + types.indexOf(x.kind) * 2 + (match ? 0 : 1)
   );
 }

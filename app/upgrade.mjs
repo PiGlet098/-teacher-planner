@@ -25,15 +25,16 @@ a.on("dialog", (x) => x.accept());
 
 await a.route("http://localhost:5173/", (route) =>
   route.fulfill({
-    path: process.env.OLD || "/tmp/before.html",
+    path: process.env.OLD || "/tmp/mono.html",
     contentType: "text/html;charset=utf-8",
   }),
 );
 await a.reload();
+await click("行事曆");
 await click("段考區間");
 assert.equal(await a.locator(".mini").count(), 3);
 await click("月曆");
-await click("教材索引");
+await click("評量目錄");
 for (let [name, text] of [
   [
     "b.csv",
@@ -64,7 +65,7 @@ for (let [name, text] of [
   await click("確認匯入");
 }
 await has("練習二");
-await click("每週計畫");
+await click("週計畫");
 for (let i = 0; i < 2; i++) {
   await a.locator(".add").nth(i).click();
   await a.locator("form select").selectOption({ index: 2 });
@@ -92,7 +93,14 @@ await a.route("http://localhost:5173/", (route) =>
 await a.clock.setFixedTime(new Date("2027-03-11T10:09:00Z"));
 await a.reload();
 await a.waitForSelector(".home");
-assert.equal(await backup(), before);
+const migrated = JSON.parse(await backup());
+const old = JSON.parse(before);
+assert.equal(migrated.terms.length, 2);
+assert.deepEqual(migrated.terms[0].books, old.terms[0].books);
+assert.deepEqual(migrated.terms[0].plans, old.terms[0].plans);
+for (const [i, sc] of old.terms[0].schools.entries())
+  for (const key in sc)
+    assert.deepEqual(migrated.terms[0].schools[i][key], sc[key]);
 assert.equal(await a.locator(".matrix .filled").count(), 20);
 await click("期末考");
 assert.equal(await a.locator(".matrix .filled").count(), 0);
@@ -125,7 +133,7 @@ for (const [width, height] of [
     if (w > width) console.log(width, v, w);
   }
 }
-console.log("舊版與新版完整備份逐字相同，總進度 50%，期末獨立。");
+console.log("舊版教材、學校日程及紀錄保留，總進度 50%，期末獨立。");
 await a.setViewportSize({ width: 390, height: 844 });
 await a.locator("nav").getByText("週計畫", { exact: true }).click();
 await a.locator(".phoneDays button").first().click();

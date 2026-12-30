@@ -53,7 +53,19 @@ import {
   readingDay,
 } from "./model";
 import "./style.css";
-import { Stamp, Clock, priority, version, monthName } from "./widgets";
+import {
+  migrate,
+  initTerm,
+  locate,
+  phaseAt,
+  limit,
+  applies,
+  courses,
+  nextDate,
+  rank,
+  defaultLimits,
+} from "./model";
+import { Stamp, priority, version, monthName } from "./widgets";
 const localDate = () =>
   iso(new Date(Date.now() - new Date().getTimezoneOffset() * 60000));
 let today = localDate();
@@ -61,6 +73,14 @@ let db: any = (await get("planner")) || {
   version: 1,
   terms: [term(undefined, true)],
 };
+migrate(db);
+let combine = false,
+  everyone = false,
+  wGrade = "全部年級",
+  wSub = "全部科目",
+  wVer = "全部版本";
+let verified = localStorage.getItem("planner-verified") || "";
+let lastBackup = localStorage.getItem("planner-backup-date") || "尚未備份";
 let ti = 0,
   si = 0,
   g = grades[0],
@@ -77,8 +97,29 @@ let ti = 0,
   revision = db.revision,
   sequence = 0,
   writes = Promise.resolve();
+function locateToday() {
+  const name = db.terms[ti]?.schools[si]?.name;
+  today = localDate();
+  ({ ti, si } = locate(db, today, name));
+  p = phaseAt(db.terms[ti].schools[si], g, today);
+  date = today;
+  mode = 0;
+  selected.clear();
+  filter.fill("");
+}
+locateToday();
 const root = createRoot(document.getElementById("root")!),
-  render = () => root.render(<App key={uid()} />),
+  render = () => {
+    const form = document.querySelector("form");
+    const top = form?.scrollTop;
+    const title = form?.querySelector("h2")?.textContent;
+    root.render(<App key={uid()} />);
+    if (top && title === modal)
+      requestAnimationFrame(() => {
+        const el = document.querySelector("form");
+        if (el && title === modal) el.scrollTop = top;
+      });
+  },
   open = (m = "", obj: any = {}) => {
     modal = m;
     draft = structuredClone(obj);
@@ -156,7 +197,11 @@ function field(label, o, k, type: any = "text", required = false) {
     <label>
       {label}
       {Array.isArray(type) ? (
-        <select defaultValue={o[k]} onChange={(e) => (o[k] = e.target.value)}>
+        <select
+          aria-label={label}
+          defaultValue={o[k]}
+          onChange={(e) => (o[k] = e.target.value)}
+        >
           {type.map((v) => (
             <option key={v}>{v}</option>
           ))}
@@ -233,7 +278,7 @@ function refreshDay() {
   if (localDate() !== today && !modal) {
     const follow = date === today;
     today = localDate();
-    if (follow) date = today;
+    if (follow) locateToday();
     render();
   }
 }
@@ -252,7 +297,7 @@ function App() {
     ready = start && end && start < end;
   if (!date)
     date =
-      ready && today >= start && today <= end
+      ready && today >= start && today <= (last || end)
         ? today
         : ready
           ? add(
@@ -266,14 +311,47 @@ function App() {
   let { all, left, count } = stats(t, s, g, p, today),
     days = range(monday(date), add(monday(date), 4)),
     sub = (d) => slot(t, s, g, p, d),
-    plans = t.plans.filter((x) => x.school === s.id && x.p === p),
-    mine = plans.filter((x) => x.grade === g),
     books = t.books,
     items = books.flatMap((b) =>
       b.items.map((x) => ({ ...b, ...x, book: b.id })),
     ),
     itemMap = new Map<string, any>(items.map((a) => [a.id, a])),
-    lookup = (x) => itemMap.get(x.item),
+    lookup = (x) => x.quick || itemMap.get(x.item),
+    isWeek = page === 1 || (page === 0 && mode === 2),
+    across = isWeek && everyone,
+    schools = across ? t.schools : [s],
+    schoolOf = (x) => t.schools.find((a) => a.id === x.school),
+    bySchool = (a) => t.plans.filter((x) => x.school === a.id && x.p === p),
+    plans = t.plans.filter(
+      (x) =>
+        x.p === p &&
+        (across || x.school === s.id) &&
+        (!isWeek ||
+          ((wGrade === "全部年級" || wGrade === x.grade) &&
+            (wSub === "全部科目" || lookup(x)?.sub === wSub) &&
+            (wVer === "全部版本" || lookup(x)?.ver === wVer))),
+    ),
+    mine = bySchool(s).filter((x) => x.grade === g),
+    quick = mine.filter((x) => x.quick),
+    allowed = (a, gr, d) => subjects.includes(slot(t, a, gr, p, d).sub),
+    weekGrades = grades.filter((gr) => wGrade === "全部年級" || wGrade === gr),
+    expired = end && today > (last || end),
+    inExam = end && today >= end && !expired,
+    upperSix = p && !s.upper && g === grades[3],
+    calendarStatus = expired ? "考試已結束" : inExam ? "考試進行中" : "",
+    dayMatrix = (
+      <div
+        className="dayMatrix"
+        title={"剩餘有效評量日 · " + left.length + " 天"}
+      >
+        {week.slice(0, 5).map((v, i) => (
+          <div key={v}>
+            <b>{ready ? left.filter((d) => wd(d) === i).length : "–"}</b>
+            <small>{v}</small>
+          </div>
+        ))}
+      </div>
+    ),
     eligible = (x) =>
       x.kind !== "排除" && [phases[p], "跨階段"].includes(x.phase),
     on = (d, gr = g) => plans.filter((x) => x.grade === gr && x.date === d);
@@ -285,7 +363,11 @@ function App() {
   }
   function home() {
     const list = items.filter(
-      (x) => x.grade === g && eligible(x) && types.slice(0, 2).includes(x.kind),
+      (x) =>
+        x.grade === g &&
+        applies(s, x) &&
+        eligible(x) &&
+        types.slice(0, 2).includes(x.kind),
     );
     const executed = new Set(mine.filter((x) => x.done).map((x) => x.item));
     const completed = (xs) => xs.filter((x) => executed.has(x.id)).length;
@@ -306,7 +388,7 @@ function App() {
         </button>
       </div>
     );
-    const exam = p && g === grades[3] ? "畢業考" : phases[p] + "考";
+    const exam = upperSix ? "畢業考" : phases[p] + "考";
     const countdown = end
       ? Math.max(0, Math.round((+new Date(end) - +new Date(today)) / 86400000))
       : "—";
@@ -367,10 +449,14 @@ function App() {
           </div>
           <div className="countFace">
             <div>
-              <div className="digits">
-                {countdown}
-                <small>天</small>
-              </div>
+              {calendarStatus ? (
+                <h3>{calendarStatus}</h3>
+              ) : (
+                <div className="digits">
+                  {countdown}
+                  <small>天</small>
+                </div>
+              )}
               <p>
                 {end
                   ? end.replaceAll("-", ".") +
@@ -381,8 +467,8 @@ function App() {
                 {s.tentative ? " 暫定" : ""}
               </p>
             </div>
-            <Clock />
           </div>
+          {dayMatrix}
           <div className="remaining">
             <CalendarCheck />
             剩餘評量日<strong>{ready ? left.length : "—"}</strong>天
@@ -390,33 +476,57 @@ function App() {
         </section>
         <section className="widget total">
           {title("評量總進度", 3)}
-          <div className="totalNumbers">
-            <strong>
-              {Math.round(ratio * 100)}
-              <small>%</small>
-            </strong>
-            <span>
-              已執行 {done} / {list.length} 回
-            </span>
-          </div>
-          <div className="matrix" aria-hidden="true">
-            {Array.from({ length: 40 }, (_, i) => (
-              <i
-                className={i < Math.round(ratio * 40) ? "filled" : ""}
-                key={i}
-              />
-            ))}
-          </div>
-          <div className="split">
-            {types.slice(0, 2).map((k) => {
-              const a = list.filter((x) => x.kind === k);
-              return (
-                <span key={k}>
-                  {priority(k)}　{completed(a)} / {a.length}
+          {!list.length ? (
+            <div className="noCatalog">
+              <h3>
+                {items.some(
+                  (x) => x.grade === g && eligible(x) && applies(s, x),
+                )
+                  ? "無必寫或一般評量"
+                  : "未建立目錄"}
+              </h3>
+              <p>
+                簡易評量 · 已執行 {quick.filter((x) => x.done).length}{" "}
+                回，待執行 {quick.filter((x) => !x.done).length} 回
+              </p>
+              <button className="outline" onClick={() => go(2)}>
+                建立或匯入目錄 <ArrowRight />
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="totalNumbers">
+                <strong>
+                  {Math.round(ratio * 100)}
+                  <small>%</small>
+                </strong>
+                <span>
+                  已執行 {done} / {list.length} 回
                 </span>
-              );
-            })}
-          </div>
+              </div>
+              <div className="matrix" aria-hidden="true">
+                {Array.from({ length: 40 }, (_, i) => (
+                  <i
+                    className={i < Math.round(ratio * 40) ? "filled" : ""}
+                    key={i}
+                  />
+                ))}
+              </div>
+              <div className="split">
+                {types.slice(0, 2).map((k) => {
+                  const a = list.filter((x) => x.kind === k);
+                  return (
+                    <span key={k}>
+                      {priority(k)}　{completed(a)} / {a.length}
+                    </span>
+                  );
+                })}
+              </div>
+              {quick.length > 0 && (
+                <small>僅統計目錄 · 另有簡易評量 {quick.length} 回</small>
+              )}
+            </>
+          )}
         </section>
         <section className="widget five">
           <div className="widgetTitle">
@@ -511,9 +621,7 @@ function App() {
                   <Stamp subject={v} />
                   {v}
                   <progress value={n} max={a.length || 1} />
-                  <span>
-                    {n} / {a.length}
-                  </span>
+                  <span>{a.length ? n + " / " + a.length : "—"}</span>
                 </div>
               );
             })}
@@ -560,15 +668,6 @@ function App() {
         <button aria-label="下一期" onClick={() => shift(1)}>
           <ChevronRight />
         </button>
-        <button
-          className="outline"
-          onClick={() => {
-            date = today;
-            render();
-          }}
-        >
-          今天
-        </button>
       </div>
     );
   }
@@ -611,8 +710,12 @@ function App() {
                   open("日期安排", {
                     ...s.events[d],
                     ...s.events[g + d],
-                    sub: v || "停排",
-                    label: label || "",
+                    sub:
+                      (s.events[g + date] || s.events[date])?.sub ||
+                      slot({ ...t, club: {} }, s, g, p, d).sub ||
+                      "停排",
+                    label: (s.events[g + date] || s.events[date])?.label || "",
+                    activity: s.activities[date] || "",
                     only: !!s.events[g + d],
                   });
                 }}
@@ -635,19 +738,19 @@ function App() {
   let sidebar = (
     <aside>
       <div className="hero">
-        <Clock />
-        <h3>距離{p && g === grades[3] ? "畢業" : phases[p]}考</h3>
-        <div>
-          <em>
-            {end
-              ? Math.max(
-                  0,
-                  Math.round((+new Date(end) - +new Date(today)) / 86400000),
-                )
-              : "—"}
-          </em>{" "}
-          天
-        </div>
+        <h3>
+          {calendarStatus || "距離" + (upperSix ? "畢業" : phases[p]) + "考"}
+        </h3>
+        {!calendarStatus && (
+          <div>
+            <em>
+              {end
+                ? Math.round((+new Date(end) - +new Date(today)) / 86400000)
+                : "—"}
+            </em>
+            天
+          </div>
+        )}
         <small>
           {end
             ? end.replaceAll("-", ".") +
@@ -752,24 +855,174 @@ function App() {
     </>
   );
   function task(d, gr) {
+    const dest = schools.find((a) => allowed(a, gr, d)) || s;
+    if (!items.some((x) => x.grade === gr && eligible(x)))
+      return fast(d, gr, dest);
+
     open("安排評量", {
       id: uid(),
       date: d,
       grade: gr,
-      school: s.id,
+      school: dest.id,
       p,
-      subject: slot(t, s, gr, p, d).sub || "國語",
+      subject: slot(t, dest, gr, p, d).sub || "國語",
       item: "",
       custom: "閱讀評量",
     });
   }
+  function versions() {
+    const map = {};
+    for (const sc of t.schools)
+      for (const gr of grades)
+        for (const v of courses)
+          map[sc.id + gr + v] = { ver: "", count: "", ...sc.versions[gr + v] };
+    open("教材版本對照", { map, gr: g });
+  }
+  function fast(d, gr, chosen?: any) {
+    const first = chosen || schools.find((a) => allowed(a, gr, d)) || s;
+    const scheduled = slot(t, first, gr, p, d).sub;
+    const sub =
+      courses.includes(wSub) && isWeek
+        ? wSub
+        : courses.includes(scheduled)
+          ? scheduled
+          : "數學";
+    open("快速安排", {
+      date: d,
+      grade: gr,
+      targets: [first.id],
+      quick: {
+        sub,
+        ver:
+          first.versions[gr + sub]?.ver ||
+          (isWeek && wVer !== "全部版本" ? wVer : "康軒"),
+        kind: "必寫",
+      },
+    });
+  }
+  function batch(d = date, gr = wGrade) {
+    open("批次安排", {
+      date: d,
+      targets: schools.map((a) => a.id),
+      ids: [],
+      gr,
+      sub: wSub,
+    });
+  }
+  function move(rows, next, target) {
+    if (!rows.length) return alertFalse("請選取尚未執行的評量");
+    const dest = rows.map((x) => (next ? nextDate(t, schoolOf(x), x) : target));
+    const i = rows.findIndex(
+      (x, i) => x.done || !dest[i] || !allowed(schoolOf(x), x.grade, dest[i]),
+    );
+    if (i !== -1)
+      return alertFalse(
+        schoolOf(rows[i]).name +
+          " · " +
+          rows[i].grade +
+          " 沒有可用的目標日，未移動任何安排",
+      );
+    rows.forEach((x, i) => (x.date = dest[i]));
+    date = dest[0];
+    return true;
+  }
+  function targets(o) {
+    return (
+      <div>
+        <h4>適用學校</h4>
+        <div className="row">
+          {t.schools.map((a) => (
+            <label key={a.id}>
+              <input
+                type="checkbox"
+                checked={o.targets.includes(a.id)}
+                onChange={() => {
+                  toggle(o.targets, a.id);
+                  if (o.quick && o.targets.length === 1) {
+                    const single = t.schools.find(
+                      (sc) => sc.id === o.targets[0],
+                    );
+                    o.quick.ver =
+                      single.versions[o.grade + o.quick.sub]?.ver ||
+                      o.quick.ver;
+                  }
+                  render();
+                }}
+              />{" "}
+              {a.name}
+            </label>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  function toggle(ids, id) {
+    if (ids.includes(id)) ids.splice(ids.indexOf(id), 1);
+    else ids.push(id);
+  }
+  function pick(label, options, value, fn) {
+    return (
+      <label>
+        {label}
+        <select
+          aria-label={label}
+          value={value}
+          onChange={(e) => {
+            fn(e.target.value);
+            render();
+          }}
+        >
+          {options.map((v) => (
+            <option key={v}>{v}</option>
+          ))}
+        </select>
+      </label>
+    );
+  }
+  function description(x) {
+    const y = lookup(x);
+    return y
+      ? y.sub +
+          " " +
+          y.ver +
+          " " +
+          (x.quick ? y.name : "第" + y.num + "回 " + y.name) +
+          " P." +
+          y.from +
+          "–" +
+          y.to
+      : x.custom;
+  }
+  function group(rows) {
+    const grouped = new Map();
+    for (const x of rows) {
+      const a = schoolOf(x),
+        y = lookup(x);
+      const key = JSON.stringify([
+        x.grade,
+        x.item || x.quick || x.custom,
+        a.dates,
+        slot(t, a, x.grade, p, x.date).sub,
+        a.notes[x.grade + p + y?.sub],
+        x.done,
+      ]);
+      const prev = grouped.get(key);
+      if (prev && !prev.some((z) => z.school === x.school)) prev.push(x);
+      else grouped.set(prev ? x.id : key, [x]);
+    }
+    return [...grouped.values()];
+  }
+  function edit(x) {
+    if (x.quick) open("快速安排", { ...x, targets: [x.school] });
+    else open("安排評量", x);
+  }
   function weekly() {
     return (
       <>
-        <div className="toolbar">
+        <div className="toolbar weekTools">
           <h3>
-            {s.name}　{phases[p]}考　{days[0].slice(0, 4)} 年 {md(days[0])} –{" "}
-            {md(days[4])}
+            {across ? "全部學校" : s.name}　{phases[p]}考　{days[0].slice(0, 4)}{" "}
+            年 {md(days[0])} – {md(days[4])}
           </h3>
           {page === 0 ? (
             <button className="dark" onClick={() => go(1)}>
@@ -792,6 +1045,49 @@ function App() {
               </button>
             </div>
           )}
+        </div>
+        <div className="row weekFilters">
+          {across && (
+            <label>
+              <input
+                type="checkbox"
+                checked={combine}
+                onChange={(e) => {
+                  combine = e.target.checked;
+                  render();
+                }}
+              />
+              合併相同安排
+            </label>
+          )}
+          {select(wSub, ["全部科目", ...courses], (v) => {
+            wSub = v;
+            render();
+          })}
+          {select(
+            wVer,
+            [
+              "全部版本",
+              ...Array.from(
+                new Set([
+                  "康軒",
+                  "翰林",
+                  "南一",
+                  ...books.map((b) => b.ver),
+                  ...t.plans.map((x) => x.quick?.ver).filter(Boolean),
+                ]),
+              ),
+            ],
+            (v) => {
+              wVer = v;
+              render();
+            },
+          )}
+          <small>
+            待執行{" "}
+            {plans.filter((x) => days.includes(x.date) && !x.done).length} 筆 ·
+            預設建議 1 回
+          </small>
         </div>
         <div className="scroll">
           <div className="phoneDays">
@@ -828,11 +1124,16 @@ function App() {
               </tr>
             </thead>
             <tbody>
-              {grades.map((gr) => (
+              {weekGrades.map((gr) => (
                 <tr key={gr}>
                   <th>{gr}</th>
                   {days.map((d) => {
                     let a = slot(t, s, gr, p, d);
+                    const stops = schools.filter((sc) => !allowed(sc, gr, d));
+                    const caps = schools
+                      .filter((sc) => allowed(sc, gr, d))
+                      .map((sc) => limit(t, sc, gr, p, d));
+
                     return (
                       <td
                         key={d}
@@ -840,32 +1141,84 @@ function App() {
                           wd(d) === Math.min(wd(date), 4) ? "mobileActive" : ""
                         }
                       >
-                        {(a.sub !== sub(d).sub || a.label !== sub(d).label) && (
-                          <small>{a.label || a.sub || "區間外"}</small>
+                        {across
+                          ? schools
+                              .filter(
+                                (sc) =>
+                                  slot(t, sc, gr, p, d).sub !== sub(d).sub,
+                              )
+                              .map((sc) => (
+                                <small key={sc.id}>
+                                  {sc.name} ·{" "}
+                                  {slot(t, sc, gr, p, d).sub || "未開放"}
+                                </small>
+                              ))
+                          : (a.sub !== sub(d).sub ||
+                              a.label !== sub(d).label) && (
+                              <small>{a.label || a.sub || "區間外"}</small>
+                            )}
+                        {caps.some((n) => n !== 1) && (
+                          <small className="quota">
+                            建議 {Array.from(new Set(caps)).join("／")} 回
+                          </small>
                         )}
-                        {!subjects.includes(a.sub) && on(d, gr).length > 0 && (
-                          <small className="red">此日停排，請移動安排</small>
-                        )}
-                        {on(d, gr).map((x) => {
-                          let y = lookup(x);
+                        {(across && combine
+                          ? group(on(d, gr))
+                          : on(d, gr).map((x) => [x])
+                        ).map((rows) => {
+                          const x = rows[0],
+                            y = lookup(x);
+                          if (rows.length > 1)
+                            return (
+                              <div key={x.id} className="assignment joined">
+                                <strong>
+                                  {description(x)}
+                                  {y && types.slice(1, 3).includes(y.kind)
+                                    ? "（免）"
+                                    : ""}
+                                </strong>
+                                {rows.map((z) => (
+                                  <div key={z.id}>
+                                    <button onClick={() => edit(z)}>
+                                      {schoolOf(z).name}
+                                    </button>
+                                    <button
+                                      onClick={() => {
+                                        z.done = !z.done;
+                                        save();
+                                      }}
+                                    >
+                                      {z.done ? "已執行" : "確認執行"}
+                                    </button>
+                                  </div>
+                                ))}
+                              </div>
+                            );
                           return (
                             <div
                               key={x.id}
                               className={"assignment " + (x.done ? "done" : "")}
                             >
-                              <button onClick={() => open("安排評量", x)}>
+                              {across && <small>{schoolOf(x).name}</small>}
+                              {!allowed(schoolOf(x), gr, d) && (
+                                <small>此日停排，請移動安排</small>
+                              )}
+                              <button onClick={() => edit(x)}>
                                 {y ? (
                                   <span>
-                                    {version(y.ver)} {y.sub} 第{y.num}回
+                                    {version(y.ver)} {y.sub}{" "}
+                                    {x.quick ? y.name : "第" + y.num + "回"}
                                     {types.slice(1, 3).includes(y.kind) &&
                                       "（免）"}
                                     <br />
                                     <small>
-                                      {y.name} · {y.test}
+                                      {x.quick
+                                        ? y.note
+                                        : y.name + " · " + y.test}
                                     </small>
                                     <small>
-                                      {y.title} · P.{y.from}–{y.to} ·{" "}
-                                      {priority(y.kind)}
+                                      {y.title && y.title + " · "}P.{y.from}–
+                                      {y.to} · {priority(y.kind)}
                                     </small>
                                   </span>
                                 ) : (
@@ -881,10 +1234,20 @@ function App() {
                                 <Check size={14} />
                                 {x.done ? "已執行" : "確認執行"}
                               </button>
+                              {!x.done && (
+                                <button
+                                  className="delay"
+                                  onClick={() => {
+                                    if (move([x], true, null)) save();
+                                  }}
+                                >
+                                  延至下個有效日
+                                </button>
+                              )}
                             </div>
                           );
                         })}
-                        {subjects.includes(a.sub) && (
+                        {stops.length < schools.length && (
                           <button
                             aria-label="安排評量"
                             className="add"
@@ -932,8 +1295,18 @@ function App() {
               render();
             }}
           />
+
           <button aria-label="離開黑板" onClick={() => open()}>
             <X />
+          </button>
+          <button
+            onClick={() => {
+              locateToday();
+              page = 1;
+              open("黑板", { date: today });
+            }}
+          >
+            今天
           </button>
         </div>
         <h1>
@@ -948,18 +1321,26 @@ function App() {
             on(draft.date, gr).length > 0 && (
               <section key={gr}>
                 <h2>{gr}</h2>
-                {on(draft.date, gr).map((x) => {
-                  let y = lookup(x);
+                {group(on(draft.date, gr)).map((rows) => {
+                  const x = rows[0],
+                    y = lookup(x);
                   return (
                     <p key={x.id}>
-                      {y
-                        ? (boardSubjects.length > 1 ? y.sub + "　" : "") +
-                          y.ver +
-                          "　第" +
-                          y.num +
-                          "回" +
-                          (types.slice(1, 3).includes(y.kind) ? "（免）" : "")
-                        : x.custom}
+                      {across && (
+                        <small>
+                          {rows.map((z) => schoolOf(z).name).join("、")}　
+                        </small>
+                      )}
+                      {y ? (
+                        <>
+                          {boardSubjects.length > 1 ? y.sub + "　" : ""}
+                          {y.ver}　{x.quick ? y.name : "第" + y.num + "回"}
+                          {types.slice(1, 3).includes(y.kind) ? "（免）" : ""}
+                          　P.{y.from}–{y.to}
+                        </>
+                      ) : (
+                        x.custom
+                      )}
                     </p>
                   );
                 })}
@@ -1247,7 +1628,9 @@ function App() {
     );
   }
   function progress() {
-    let core = items.filter((x) => x.grade === g && eligible(x)),
+    let core = items.filter(
+        (x) => x.grade === g && applies(s, x) && eligible(x),
+      ),
       how = (x) => status(mine, x.id);
     return (
       <>
@@ -1261,6 +1644,48 @@ function App() {
             學校教學進度
           </button>
         </div>
+        <details className="compare">
+          <summary>全部學校 · {g}進度比較</summary>
+          {t.schools.map((a, i) => {
+            const rows = bySchool(a).filter((x) => x.grade === g),
+              cat = items.filter(
+                (y) => eligible(y) && applies(a, y) && y.grade === g,
+              );
+            const quick = rows.filter((x) => x.quick);
+            return (
+              <button
+                key={a.id}
+                onClick={() => {
+                  si = i;
+                  render();
+                }}
+              >
+                <b>{a.name}</b>
+                <span>
+                  {cat.length
+                    ? types
+                        .slice(0, 3)
+                        .map((k) => {
+                          const f = cat.filter((y) => y.kind === k);
+                          return (
+                            k +
+                            " " +
+                            f.filter((y) => status(rows, y.id) === 2).length +
+                            (k === "選寫" ? " 回" : "/" + f.length)
+                          );
+                        })
+                        .join("　")
+                    : "未建立目錄"}
+                </span>
+                <span>
+                  簡易已執行 {quick.filter((x) => x.done).length} 回 · 待執行{" "}
+                  {quick.filter((x) => !x.done).length} 回
+                </span>
+                <ArrowRight />
+              </button>
+            );
+          })}
+        </details>
         <article>
           <h3>
             {s.name}　{g} · {phases[p]}考容量規劃
@@ -1295,7 +1720,52 @@ function App() {
               </div>
             ))}
           </div>
-          {!ready && "尚未設定完整考程，天數待確認"}
+          {!ready ? (
+            "尚未設定完整考程，天數待確認"
+          ) : (
+            <p>
+              剩餘有效日 {left.length} 天 · 建議容量{" "}
+              {left.reduce((n, d) => n + limit(t, s, g, p, d), 0)}{" "}
+              回（含彈性日）
+            </p>
+          )}
+          {p === 1 && !s.dates[1] && !s.dates[7] && ready && (
+            <small>
+              期中日期未定，全期天數暫從開學計算，可在學期設定指定期末準備起日。
+            </small>
+          )}
+          {core.length > 0 ? (
+            <p>
+              目錄已執行 {core.filter((x) => how(x) === 2).length} 回 ·
+              已安排待執行 {core.filter((x) => how(x) === 1).length} 回 ·
+              未安排必寫{" "}
+              {core.filter((x) => x.kind === "必寫" && !how(x)).length} 回
+            </p>
+          ) : (
+            <p>本階段未建立適用目錄</p>
+          )}
+          {quick.length > 0 && (
+            <details open>
+              <summary>
+                簡易評量 · 已執行 {quick.filter((x) => x.done).length}{" "}
+                回，待執行 {quick.filter((x) => !x.done).length} 回
+              </summary>
+              {types.slice(0, 3).map((kind) => (
+                <p key={kind}>
+                  {priority(kind)} · 已執行{" "}
+                  {quick.filter((x) => x.done && x.quick.kind === kind).length}{" "}
+                  回 · 待執行{" "}
+                  {quick.filter((x) => !x.done && x.quick.kind === kind).length}{" "}
+                  回
+                </p>
+              ))}
+            </details>
+          )}
+          {core.some((x) => x.kind === "必寫") &&
+            core.every((x) => x.kind !== "必寫" || how(x) === 2) &&
+            quick.every((x) => x.done || x.quick.kind !== "必寫") && (
+              <p className="notice">✓ 本階段核心評量已完成</p>
+            )}
         </article>
         {!core.length && (
           <button className="outline" onClick={() => go(2)}>
@@ -1312,6 +1782,7 @@ function App() {
             b.sub,
             (d) => sub(d).sub,
             lookup,
+            (d) => limit(t, s, g, p, d),
           );
           return (
             <article key={b.id}>
@@ -1325,7 +1796,7 @@ function App() {
                 return (
                   <p key={v}>
                     {v}已執行　{n}
-                    {i !== 2 && (
+                    {i !== 2 && a.length > 0 && (
                       <>
                         {" "}
                         / {a.length}　<progress max={a.length || 1} value={n} />
@@ -1335,10 +1806,15 @@ function App() {
                   </p>
                 );
               })}
+              {ready && (
+                <p>
+                  固定時段尚可用 {free} 回 · 需安排 {pending} 回 ·{" "}
+                  {gap > 0 ? "不足" : "餘裕"} {Math.abs(gap)} 回
+                </p>
+              )}
               {ready && gap > 0 && (
                 <p className="notice">
-                  仍需安排必寫 {pending} 回，可用固定{b.sub}日 {free} 天，差{" "}
-                  {gap} 個時段，可視教學進度利用彈性日。
+                  尚差 {gap} 個時段，可視教學進度利用彈性日。
                 </p>
               )}
               <p>
@@ -1376,6 +1852,478 @@ function App() {
       submit: any,
       extra: any;
     switch (modal) {
+      case "教材版本對照": {
+        body = (
+          <>
+            <p>{t.name} · 未指定時適用所有版本，人數選填。</p>
+            {pick("年級", grades, o.gr, (v) => (o.gr = v))}
+            {t.schools.map((a) => (
+              <div key={a.id}>
+                <h4>{a.name}</h4>
+                {courses.map((v) => {
+                  const entry = o.map[a.id + o.gr + v];
+                  return (
+                    <div className="matchrow" key={v}>
+                      {v}
+                      <select
+                        aria-label={a.name + v}
+                        value={entry.ver}
+                        onChange={(e) => {
+                          entry.ver = e.target.value;
+                          render();
+                        }}
+                      >
+                        <option value="">未指定</option>
+                        {Array.from(
+                          new Set<string>(
+                            [
+                              "康軒",
+                              "翰林",
+                              "南一",
+                              ...books.map((b) => b.ver),
+                              entry.ver,
+                            ].filter(Boolean),
+                          ),
+                        ).map((k) => (
+                          <option key={k}>{k}</option>
+                        ))}
+                      </select>
+                      <input
+                        type="number"
+                        aria-label={a.name + v + "人數"}
+                        min="0"
+                        placeholder="人數"
+                        defaultValue={entry.count}
+                        onChange={(e) => (entry.count = e.target.value)}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+          </>
+        );
+        submit = () => {
+          for (const a of t.schools)
+            for (const gr of grades)
+              for (const v of courses)
+                a.versions[gr + v] = o.map[a.id + gr + v];
+        };
+        break;
+      }
+      case "每日容量": {
+        body = (
+          <>
+            <p>各年級的建議回數，僅供規劃。要禁止安排請在日曆設為停排。</p>
+            {grades.map((gr) => (
+              <div key={gr}>
+                <h4>{gr}</h4>
+                <div className="pair">
+                  {Object.keys(defaultLimits).map((v) => (
+                    <label key={v}>
+                      {v}
+                      <input
+                        type="number"
+                        min="0"
+                        required
+                        defaultValue={o[gr][v]}
+                        onChange={(e) => (o[gr][v] = Number(e.target.value))}
+                      />
+                    </label>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </>
+        );
+        submit = () => (t.limits = o);
+        break;
+      }
+      case "安親班日程": {
+        body = (
+          <>
+            <p>套用至本學期全部學校。營業日仍會排除學校假日及考試日。</p>
+            {field("起日", o, "date", "date", true)}
+            {field("迄日（單日可留白）", o, "until", "date")}
+            {field("時段類型", o, "type", [
+              "依原課表",
+              "營業",
+              "停排",
+              ...Object.keys(defaultLimits),
+            ])}
+            {field("說明", o, "label")}
+          </>
+        );
+        submit = () => {
+          if (o.until && (o.until < o.date || o.until > add(o.date, 366)))
+            return alertFalse("請確認起迄日");
+          const ds = range(o.date, o.until || o.date);
+          if (
+            ds.some((d) => t.club[d] || t.plans.some((x) => x.date === d)) &&
+            !confirm("將變更安親日程，原週計畫會保留。確定繼續？")
+          )
+            return false;
+          for (const d of ds)
+            if (o.type === "依原課表") delete t.club[d];
+            else t.club[d] = { type: o.type, label: o.label };
+        };
+        break;
+      }
+      case "快速安排": {
+        const q = o.quick,
+          prev = t.plans.find((x) => x.id === o.id);
+        function prefer() {
+          const a = t.schools.find((a) => o.targets.includes(a.id));
+          q.ver = a?.versions[o.grade + q.sub]?.ver || q.ver;
+        }
+        body = (
+          <>
+            {!prev && (
+              <button
+                type="button"
+                className="outline"
+                onClick={() =>
+                  open("安排評量", {
+                    id: uid(),
+                    date: o.date,
+                    grade: o.grade,
+                    school: o.targets[0] || s.id,
+                    p,
+                    subject: q.sub,
+                    item: "",
+                    custom: "閱讀評量",
+                  })
+                }
+              >
+                從目錄選取／自訂任務
+              </button>
+            )}
+            {prev ? (
+              <h3>
+                {schoolOf(prev).name} · {o.grade}
+              </h3>
+            ) : (
+              targets(o)
+            )}
+            <div className="pair">
+              {prev
+                ? null
+                : pick("年級", grades, o.grade, (v) => {
+                    o.grade = v;
+                    prefer();
+                  })}
+              {pick("科目", courses, q.sub, (v) => {
+                q.sub = v;
+                prefer();
+              })}
+              {field(
+                "教材版本",
+                q,
+                "ver",
+                Array.from(
+                  new Set([
+                    "康軒",
+                    "翰林",
+                    "南一",
+                    q.ver,
+                    ...books.map((b) => b.ver),
+                  ]),
+                ),
+              )}
+              {field("分類", q, "kind", types.slice(0, 3))}
+            </div>
+            {field("單元或回次", q, "name", "text", true)}
+            <div className="pair">
+              {field("起始頁", q, "from", "number", true)}
+              {field("結束頁", q, "to", "number", true)}
+            </div>
+            {field("安排日期", o, "date", "date", true)}
+            {field("備註（選填）", q, "note")}
+            {prev && !prev.done && (
+              <button
+                type="button"
+                className="outline"
+                onClick={() => {
+                  if (move([prev], true, null)) save();
+                }}
+              >
+                移至下一個有效日
+              </button>
+            )}
+          </>
+        );
+        extra = prev && (
+          <button
+            type="button"
+            onClick={() => {
+              if (confirm("取消此筆安排與紀錄？")) {
+                t.plans = t.plans.filter((x) => x !== prev);
+                save();
+              }
+            }}
+          >
+            取消安排
+          </button>
+        );
+        submit = () => {
+          if (!q.name || !q.ver || +q.from > +q.to || !o.targets.length)
+            return alertFalse("請確認學校、名稱及頁數");
+          const dest = t.schools.filter((a) => o.targets.includes(a.id));
+          const invalid = dest.find((a) => !allowed(a, o.grade, o.date));
+          if (invalid)
+            return alertFalse(invalid.name + " 此日不可安排，請選擇有效評量日");
+          if (
+            dest.some((a) => !applies(a, { ...q, grade: o.grade })) &&
+            !confirm("與指定版本不同，仍要安排？")
+          )
+            return false;
+          if (
+            t.plans.some(
+              (x) =>
+                x.id !== o.id &&
+                x.p === p &&
+                o.targets.includes(x.school) &&
+                x.grade === o.grade &&
+                x.quick &&
+                ["sub", "ver", "name", "from", "to"].every(
+                  (k) => x.quick[k] === q[k],
+                ),
+            ) &&
+            !confirm("已有相同安排，仍要複習？")
+          )
+            return false;
+          const changed =
+            prev &&
+            (prev.date !== o.date ||
+              ["sub", "ver", "name", "from", "to"].some(
+                (k) => prev.quick[k] !== q[k],
+              ));
+          if (
+            prev?.done &&
+            changed &&
+            !confirm("修改會重設本次已執行紀錄，確定？")
+          )
+            return false;
+          for (const a of dest) {
+            const row = {
+              grade: o.grade,
+              date: o.date,
+              school: a.id,
+              p,
+              quick: q,
+              subject: q.sub,
+              done: changed ? false : prev?.done || false,
+            };
+            if (prev) Object.assign(prev, row);
+            else t.plans.push({ ...row, id: uid() });
+          }
+          if (!o.targets.includes(s.id)) si = t.schools.indexOf(dest[0]);
+          date = o.date;
+          g = o.grade;
+          if (wGrade !== "全部年級") wGrade = g;
+          wVer = "全部版本";
+          wSub = "全部科目";
+        };
+        break;
+      }
+      case "批次安排": {
+        const dest = t.schools.filter((a) => o.targets.includes(a.id));
+        const relevant = (x) => dest.filter((a) => applies(a, x));
+        const score = (x) =>
+          Math.min(...relevant(x).map((a) => rank(x, a, p, bySchool(a))));
+        const list = items
+          .filter(
+            (x) =>
+              eligible(x) &&
+              (o.gr === "全部年級" || x.grade === o.gr) &&
+              (o.sub === "全部科目" || x.sub === o.sub) &&
+              relevant(x).length,
+          )
+          .sort((a, b) => score(a) - score(b) || a.num - b.num);
+        body = (
+          <>
+            {targets(o)}
+            {field("安排日期", o, "date", "date", true)}
+            <div className="pair">
+              {pick("年級", ["全部年級", ...grades], o.gr, (v) => (o.gr = v))}
+              {pick(
+                "科目",
+                ["全部科目", ...courses],
+                o.sub,
+                (v) => (o.sub = v),
+              )}
+            </div>
+            <small>
+              同日安排，僅配對適用版本。已選 {o.ids.length}{" "}
+              回，切換篩選會保留選取。
+            </small>
+            {!list.length && "沒有符合的教材，請檢查學校或版本。"}
+            {list.map((x) => (
+              <label className="choice" key={x.id}>
+                <input
+                  type="checkbox"
+                  checked={o.ids.includes(x.id)}
+                  onChange={() => {
+                    toggle(o.ids, x.id);
+                    render();
+                  }}
+                />
+                {x.grade} {x.sub} {x.ver} {x.title} 第{x.num}回 · {x.name}{" "}
+                {priority(x.kind)}
+                <small>
+                  {relevant(x)
+                    .map(
+                      (a) =>
+                        a.name + (status(bySchool(a), x.id) ? "（已排）" : ""),
+                    )
+                    .join("、")}
+                </small>
+              </label>
+            ))}
+          </>
+        );
+        submit = () => {
+          const rows = o.ids.flatMap((id) => {
+            const item = itemMap.get(id);
+            return relevant(item).map((a) => ({
+              id: uid(),
+              grade: item.grade,
+              item: id,
+              subject: item.sub,
+              school: a.id,
+              date: o.date,
+              p,
+              done: false,
+            }));
+          });
+          if (
+            !rows.length ||
+            o.ids.some((id) => !rows.some((x) => x.item === id))
+          )
+            return alertFalse("請選擇有適用學校的評量");
+          const invalid = rows.find(
+            (x) => !allowed(schoolOf(x), x.grade, x.date),
+          );
+          if (invalid)
+            return alertFalse(
+              schoolOf(invalid).name +
+                " " +
+                invalid.grade +
+                " 當日不可排，整批尚未儲存",
+            );
+          const dup = rows.filter((x) =>
+            status(bySchool(schoolOf(x)), x.item),
+          ).length;
+          if (
+            !confirm(
+              "共 " +
+                rows.length +
+                " 筆" +
+                (dup ? "，其中 " + dup + " 筆為重複複習" : "") +
+                "。確定安排？",
+            )
+          )
+            return false;
+          t.plans.push(...rows);
+          date = o.date;
+          everyone = dest.length > 1;
+          si = t.schools.indexOf(dest[0]);
+          wGrade = "全部年級";
+          wSub = "全部科目";
+          wVer = "全部版本";
+        };
+        break;
+      }
+      case "調整週計畫": {
+        const rows = plans.filter((x) => days.includes(x.date) && !x.done);
+        const copy = o.action === "複製上週科目";
+        body = (
+          <>
+            {pick(
+              "操作",
+              ["下一個有效日", "移到指定日", "取消所選", "複製上週科目"],
+              o.action,
+              (v) => (o.action = v),
+            )}
+            {copy ? (
+              <p>
+                {schools.map((a) => a.name).join("、")} · {wGrade}
+                ，只複製固定及單日科目至當週，略過休假、考試和停排日。保留既有安排。
+              </p>
+            ) : (
+              <>
+                {o.action === "移到指定日" &&
+                  field("指定日期", o, "target", "date", true)}
+                <button
+                  type="button"
+                  onClick={() => {
+                    o.ids =
+                      o.ids.length === rows.length ? [] : rows.map((x) => x.id);
+                    render();
+                  }}
+                >
+                  全選／取消全選 · 待執行 {rows.length} 筆
+                </button>
+                {rows.map((x) => (
+                  <label key={x.id}>
+                    <input
+                      type="checkbox"
+                      checked={o.ids.includes(x.id)}
+                      onChange={() => {
+                        toggle(o.ids, x.id);
+                        render();
+                      }}
+                    />
+                    {md(x.date)} {schoolOf(x).name} {x.grade} {description(x)}
+                  </label>
+                ))}
+              </>
+            )}
+          </>
+        );
+        submit = () => {
+          if (copy) {
+            const changes: any[] = [];
+            for (const a of schools)
+              for (const gr of weekGrades)
+                for (const d of days) {
+                  const sub = slot(t, a, gr, p, add(d, -7)).sub;
+                  if (subjects.includes(sub) && allowed(a, gr, d))
+                    changes.push({ a, gr, d, sub });
+                }
+            if (!changes.length) return alertFalse("沒有可複製的有效科目");
+            if (
+              !confirm(
+                "更新 " +
+                  changes.length +
+                  " 個年級日課表？不複製評量與執行紀錄。",
+              )
+            )
+              return false;
+            changes.forEach(
+              ({ a, gr, d, sub }) =>
+                (a.events[gr + d] = {
+                  ...(a.events[gr + d] || a.events[d]),
+                  sub,
+                  only: true,
+                }),
+            );
+            return;
+          }
+          const chosen = rows.filter((x) => o.ids.includes(x.id));
+          if (o.action === "取消所選") {
+            if (
+              !chosen.length ||
+              !confirm("取消 " + chosen.length + " 筆安排？")
+            )
+              return false;
+            t.plans = t.plans.filter((x) => !chosen.includes(x));
+            return;
+          }
+          return move(chosen, o.action === "下一個有效日", o.target);
+        };
+        break;
+      }
       case "日期安排": {
         let locked = sub(date).sub === "考試";
         body = (
@@ -1383,6 +2331,16 @@ function App() {
             <h3>
               {date}　週{week[wd(date)]}
             </h3>
+            <button
+              type="button"
+              className="outline"
+              onClick={() =>
+                open("安親班日程", { date, type: "依原課表", ...t.club[date] })
+              }
+            >
+              安親班日程 · {t.club[date]?.type || "依原課表"}
+            </button>
+            <small>以下為 {s.name} 的學校日曆設定</small>
             {locked ? (
               <button type="button" onClick={() => open("學期設定", s)}>
                 考試日 · 修改考程
@@ -1398,6 +2356,7 @@ function App() {
                     : ["休假", "停排"],
                 )}
                 {field("活動或原因", o, "label")}
+                {field("校內活動（僅提示）", o, "activity")}
                 <label>
                   <input
                     type="checkbox"
@@ -1409,12 +2368,8 @@ function App() {
               </>
             )}
             {on(date).map((x) => (
-              <button
-                type="button"
-                key={x.id}
-                onClick={() => open("安排評量", x)}
-              >
-                {lookup(x)?.test || x.custom} · 修改
+              <button type="button" key={x.id} onClick={() => edit(x)}>
+                {description(x)} · 修改
               </button>
             ))}
             {subjects.includes(sub(date).sub) && (
@@ -1443,6 +2398,7 @@ function App() {
               type="button"
               onClick={() => {
                 if (confirm("移除目前日期設定？")) {
+                  if (!o.only) delete s.activities[date];
                   delete s.events[(o.only ? g : "") + date];
                   save();
                 }
@@ -1461,6 +2417,8 @@ function App() {
               if (!confirm("改為全年級並移除此年級原例外？")) return false;
               delete s.events[g + date];
             }
+            s.activities[date] = o.activity || "";
+            delete o.activity;
             s.events[(o.only ? g : "") + date] = o;
           };
         }
@@ -1492,15 +2450,30 @@ function App() {
         submit = () => (s.notes = o);
         break;
       case "安排評量": {
-        let existing = plans.find((x) => x.id === o.id),
+        const sc = schoolOf(o),
+          own = bySchool(sc);
+        let existing = own.find((x) => x.id === o.id),
           list = items.filter(
             (x) => x.grade === o.grade && (eligible(x) || x.id === o.item),
           ),
           y = lookup(o);
+        const score = (x) =>
+          (applies(sc, x) ? 0 : 100) +
+          (x.sub === o.subject ? 0 : 30) +
+          rank(x, sc, p, own);
+        const suggestion = list
+          .filter(
+            (x) =>
+              applies(sc, x) &&
+              !status(own, x.id) &&
+              (o.subject === "彈性" || x.sub === o.subject),
+          )
+          .sort((a, b) => score(a) - score(b) || a.num - b.num)[0];
+
         body = (
           <>
             <h3>
-              {s.name} · {o.grade} · {phases[p]}考
+              {sc.name} · {o.grade} · {phases[p]}考
             </h3>
             <label>
               安排或移動日期
@@ -1510,12 +2483,64 @@ function App() {
                 value={o.date}
                 onChange={(e) => {
                   o.date = e.target.value;
-                  o.subject = slot(t, s, o.grade, p, o.date).sub;
+                  o.subject = slot(t, sc, o.grade, p, o.date).sub;
                   render();
                 }}
               />
             </label>
-            <p>預定科目　{slot(t, s, o.grade, p, o.date).sub || "非評量日"}</p>
+            {!existing && (
+              <div className="row">
+                {across &&
+                  pick(
+                    "學校",
+                    t.schools.map((a) => a.name),
+                    sc.name,
+                    (v) => {
+                      o.school = t.schools.find((a) => a.name === v).id;
+                      o.item = "";
+                    },
+                  )}
+                <button
+                  type="button"
+                  className="outline"
+                  onClick={() => fast(o.date, o.grade, sc)}
+                >
+                  簡易評量
+                </button>
+                <button
+                  type="button"
+                  className="outline"
+                  onClick={() => batch(o.date, o.grade)}
+                >
+                  批次安排
+                </button>
+              </div>
+            )}
+            {existing && !existing.done && (
+              <button
+                type="button"
+                className="outline"
+                onClick={() => {
+                  if (move([existing], true, null)) save();
+                }}
+              >
+                移至下一個有效日
+              </button>
+            )}
+            {suggestion && !existing && (
+              <button
+                className="choice"
+                type="button"
+                onClick={() => {
+                  o.item = suggestion.id;
+                  render();
+                }}
+              >
+                建議 · {suggestion.sub} {suggestion.ver} 第{suggestion.num}回{" "}
+                {suggestion.name} {suggestion.kind}
+              </button>
+            )}
+            <p>預定科目　{slot(t, sc, o.grade, p, o.date).sub || "非評量日"}</p>
             <label>
               從教材選取
               <select
@@ -1529,16 +2554,14 @@ function App() {
                 {list
                   .sort(
                     (a, b) =>
-                      Number(b.sub === o.subject) -
-                        Number(a.sub === o.subject) ||
-                      types.indexOf(a.kind) - types.indexOf(b.kind) ||
-                      Number(a.num) - Number(b.num),
+                      score(a) - score(b) || Number(a.num) - Number(b.num),
                   )
                   .map((a) => (
                     <option key={a.id} value={a.id}>
+                      {!applies(sc, a) && "其他版本 · "}
                       {a.sub} {a.ver} {a.title} 第{a.num}回 · {a.name} {a.test}{" "}
                       · P.{a.from}–{a.to} {priority(a.kind)}{" "}
-                      {["", "（已安排）", "（已執行）"][status(plans, a.id)]}
+                      {["", "（已安排）", "（已執行）"][status(own, a.id)]}
                     </option>
                   ))}
               </select>
@@ -1564,7 +2587,7 @@ function App() {
             ) : (
               <p>
                 {y.kind} · {y.kind === "必寫" ? "不可免寫" : "20 點可免寫"}　
-                {s.notes[o.grade + p + y.sub]}
+                {sc.notes[o.grade + p + y.sub]}
               </p>
             )}
             {!list.length && (
@@ -1588,11 +2611,11 @@ function App() {
           </button>
         );
         submit = () => {
-          if (!subjects.includes(slot(t, s, o.grade, p, o.date).sub))
+          if (!subjects.includes(slot(t, sc, o.grade, p, o.date).sub))
             return alertFalse("請選取本階段有效學習日");
           if (
             o.item &&
-            plans.some((a) => a.id !== o.id && a.item === o.item) &&
+            own.some((a) => a.id !== o.id && a.item === o.item) &&
             !confirm("此回已安排，仍要再次複習？")
           )
             return false;
@@ -1610,6 +2633,7 @@ function App() {
           )
             return false;
           if (o.item) o.custom = "";
+          date = o.date;
           if (existing) Object.assign(existing, o);
           else t.plans.push(o);
         };
@@ -1619,6 +2643,36 @@ function App() {
         body = (
           <>
             <div className="row">
+              <button
+                type="button"
+                className="outline"
+                onClick={() =>
+                  open(
+                    "每日容量",
+                    Object.fromEntries(
+                      grades.map((gr) => [
+                        gr,
+                        { ...defaultLimits, ...t.limits[gr] },
+                      ]),
+                    ),
+                  )
+                }
+              >
+                每日容量
+              </button>
+              <button
+                type="button"
+                className="outline"
+                onClick={() =>
+                  open("安親班日程", {
+                    date,
+                    type: "依原課表",
+                    ...t.club[date],
+                  })
+                }
+              >
+                安親班日程
+              </button>
               <button
                 type="button"
                 className="outline"
@@ -1644,6 +2698,15 @@ function App() {
             {field("學期名稱", o, "termName", "text")}
             <small>目前為 {t.name}，留白不變更</small>
             {field("學校名稱", o, "name", "text", true)}
+            {o.name === "實驗國小" && o.upper && (
+              <a
+                href="https://www.nehs.hc.edu.tw/?p=15742"
+                target="_blank"
+                rel="noreferrer"
+              >
+                竹科實中國小部 · 官方行事曆
+              </a>
+            )}
             <label>
               <input
                 type="checkbox"
@@ -1663,11 +2726,16 @@ function App() {
                 "畢業考結束",
                 "期末準備起日",
                 "六年級期末準備起日",
-              ].map((v, i) => (
-                <div key={v}>{field(v, o.dates, i, "date")}</div>
-              ))}
+              ].map(
+                (v, i) =>
+                  !(s.upper && [5, 6, 8].includes(i)) && (
+                    <div key={v}>{field(v, o.dates, i, "date")}</div>
+                  ),
+              )}
             </div>
-            <small>期末準備預設從期中考結束隔天開始。</small>
+            <small>
+              期末準備從期中考後開始。期中日期未定但已知期末考時，暫從開學日起計，可自訂準備起日。
+            </small>
             <h3>固定課程 · 暫停評量</h3>
             <div className="pair">
               {week.slice(0, 5).map((w, i) => (
@@ -1727,6 +2795,7 @@ function App() {
           if (o.termName) t.name = o.termName;
           delete o.termName;
           t.schools[si] = o;
+          initTerm(t);
           date = "";
         };
         break;
@@ -1746,6 +2815,7 @@ function App() {
           if (!o.name || a.some((x) => x.name === o.name))
             return alertFalse("名稱空白或重複");
           a.push(o);
+          initTerm(schoolMode ? t : o);
           if (schoolMode) si = a.length - 1;
           else {
             ti = a.length - 1;
@@ -1960,15 +3030,54 @@ function App() {
         body = (
           <>
             <p>
-              資料僅儲存在此瀏覽器。清除網站資料可能造成遺失，請定期下載完整備份，包含照片、所有學期與週計畫。
+              上次下載備份　{lastBackup}
+              。請確認檔案已存妥。資料僅儲存在此瀏覽器。清除網站資料可能造成遺失，請定期下載完整備份，包含照片、所有學期與週計畫。
             </p>
             <button
               className="dark"
-              onClick={() => download("拾頁-" + today + ".json", db)}
+              onClick={() => {
+                download("拾頁-" + today + ".json", db);
+                lastBackup = localDate();
+                verified = "";
+                localStorage.removeItem("planner-verified");
+                localStorage.setItem("planner-backup-date", lastBackup);
+                render();
+              }}
             >
               <Download />
               下載完整 JSON 備份
             </button>
+            <details>
+              <summary>
+                驗證備份 · {verified ? "最近成功 " + verified : "尚未驗證"}
+              </summary>
+              <label>
+                選取剛下載的完整備份，不會還原或上傳
+                <input
+                  type="file"
+                  accept=".json"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    try {
+                      const copy = JSON.parse(await file.text());
+                      const same = (value) =>
+                        JSON.stringify({ ...value, revision: undefined });
+                      if (same(copy) !== same(db))
+                        return alert(
+                          "檔案與目前資料不同，請重新下載或確認是否已修改。",
+                        );
+                      verified = localDate();
+                      localStorage.setItem("planner-verified", verified);
+                      alert("備份完整，與本機資料一致。");
+                      render();
+                    } catch {
+                      alert("無法驗證此檔案");
+                    }
+                  }}
+                />
+              </label>
+            </details>
             <label>
               從備份還原
               <input
@@ -1997,6 +3106,21 @@ function App() {
                           ) &&
                           t.schedule.length === 5 &&
                           Array.isArray(t.plans) &&
+                          t.plans.every(
+                            (x) =>
+                              x.id &&
+                              t.schools.some((sc) => sc.id === x.school) &&
+                              grades.includes(x.grade) &&
+                              [0, 1].includes(x.p) &&
+                              iso(new Date(x.date)) === x.date &&
+                              (!x.quick ||
+                                [
+                                  x.quick.name,
+                                  x.quick.ver,
+                                  x.quick.sub,
+                                  x.quick.kind,
+                                ].every((v) => typeof v === "string" && v)),
+                          ) &&
                           t.books.every((b) =>
                             b.items.every((x) => valid({ ...b, ...x })),
                           ),
@@ -2010,9 +3134,14 @@ function App() {
                           " 個學期的備份覆蓋現有全部資料，確定還原？",
                       )
                     ) {
-                      db = a;
+                      const restored = migrate(a);
+                      db = restored;
                       ti = si = p = page = mode = 0;
-                      date = "";
+                      locateToday();
+                      everyone = false;
+                      wGrade = "全部年級";
+                      wSub = "全部科目";
+                      wVer = "全部版本";
                       selected.clear();
                       filter.fill("");
                       save();
@@ -2127,32 +3256,104 @@ function App() {
               (v) => {
                 ti = db.terms.findIndex((a) => a.name === v);
                 si = 0;
+                p = phaseAt(db.terms[ti].schools[0], g, today);
+                everyone = false;
                 reset();
               },
               <CalendarRange />,
             )}
             {select(
-              s.name,
-              t.schools.map((a) => a.name),
+              across ? "全部學校" : s.name,
+              [
+                ...(isWeek ? ["全部學校"] : []),
+                ...t.schools.map((a) => a.name),
+              ],
               (v) => {
-                si = t.schools.findIndex((a) => a.name === v);
-                reset();
+                everyone = v === "全部學校";
+                if (!everyone) si = t.schools.findIndex((a) => a.name === v);
+                if (isWeek) render();
+                else {
+                  if (date === today) p = phaseAt(t.schools[si], g, date);
+                  render();
+                }
               },
               <School />,
             )}
             {page !== 2 &&
               select(
-                g,
-                grades,
+                isWeek ? wGrade : g,
+                isWeek ? ["全部年級", ...grades] : grades,
                 (v) => {
+                  if (isWeek) {
+                    wGrade = v;
+                    render();
+                    return;
+                  }
                   g = v;
-                  reset();
+                  render();
                 },
                 <GraduationCap />,
               )}
           </div>
           {page !== 2 && tabs(["期中考", "期末考"], p, changePhase)}
         </div>
+        {page !== 2 && (
+          <div className="actionbar">
+            <button
+              className="dark"
+              onClick={() =>
+                fast(date, isWeek && wGrade !== "全部年級" ? wGrade : g)
+              }
+            >
+              <Plus />
+              快速安排
+            </button>
+            <button
+              className="outline"
+              onClick={() => {
+                locateToday();
+                open();
+              }}
+            >
+              回到今天
+            </button>
+            <button
+              className="outline versionButton"
+              onClick={() => versions()}
+            >
+              教材版本
+            </button>
+            {isWeek && (
+              <>
+                <button className="outline" onClick={() => batch()}>
+                  批次安排
+                </button>
+                <button
+                  className="outline"
+                  onClick={() =>
+                    open("調整週計畫", {
+                      ids: [],
+                      target: date,
+                      action: "下一個有效日",
+                    })
+                  }
+                >
+                  調整週計畫
+                </button>
+              </>
+            )}
+          </div>
+        )}
+        {page === 0 &&
+          !isWeek &&
+          p === 1 &&
+          !s.dates[1] &&
+          !s.dates[7] &&
+          ready && (
+            <small>
+              期中考程未定 · 暫從開學計算，可在學期設定指定期末準備起日。
+            </small>
+          )}
         {page === 4 ? (
           home()
         ) : page === 0 ? (
@@ -2169,7 +3370,11 @@ function App() {
         )}
         <div className="bottom">
           {saved === "已自動儲存" && <Check />}
-          <span id="saved">{saved}</span> · 僅限此瀏覽器　
+          <span id="saved" role="status">
+            {saved}
+          </span>{" "}
+          · 本機 ·{" "}
+          {verified ? "備份已驗證 " + verified : "上次下載 " + lastBackup}　
           <button onClick={() => open("資料備份")}>資料備份</button>
         </div>
       </main>

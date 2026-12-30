@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { subjects } from "./model";
 export function monthName(d: string) {
   return (
@@ -32,45 +32,6 @@ function scallop(n: number, depth: number) {
 }
 const flower = scallop(12, 5),
   petals = scallop(8, 9);
-export function Clock() {
-  const [now, tick] = useState(() => new Date());
-  useEffect(() => {
-    const timer = setInterval(() => tick(new Date()), 15000);
-    return () => clearInterval(timer);
-  }, []);
-  return (
-    <svg
-      className="clock"
-      viewBox="0 0 100 100"
-      role="img"
-      aria-label={"現在時間 " + now.toLocaleTimeString()}
-    >
-      <polygon points={flower} fill="currentColor" />
-      {[0, 90, 180, 270].map((n) => (
-        <circle
-          key={n}
-          fill="white"
-          cx="50"
-          cy="10"
-          r="1.55"
-          transform={"rotate(" + n + " 50 50)"}
-        />
-      ))}
-      {[now.getHours() * 30 + now.getMinutes() / 2, now.getMinutes() * 6].map(
-        (angle, i) => (
-          <path
-            key={i}
-            stroke="white"
-            strokeWidth="4"
-            strokeLinecap="round"
-            d={"M50 50V" + (i ? 18 : 29)}
-            transform={"rotate(" + angle + " 50 50)"}
-          />
-        ),
-      )}
-    </svg>
-  );
-}
 export function Stamp({ subject }: { subject: string }) {
   const index = subjects.indexOf(subject);
   return (

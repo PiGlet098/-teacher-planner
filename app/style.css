@@ -1735,3 +1735,211 @@ footer button:first-child:nth-last-child(3) {
     font-size: 11px;
   }
 }
+.actionbar,
+.weekFilters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.actionbar button,
+.weekFilters select {
+  font-size: 14px;
+  min-height: 40px;
+}
+.weekFilters select {
+  padding-left: 14px;
+}
+.actionbar button:not(.dark) {
+  background: transparent;
+  border-color: #ccc;
+}
+.dayMatrix {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+.dayMatrix > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: var(--soft);
+  border-radius: 13px;
+  padding: 5px;
+}
+.dayMatrix b {
+  font-size: 18px;
+}
+.dayMatrix small,
+.noCatalog p,
+.quota,
+.weekFilters small {
+  color: var(--muted);
+}
+.countdown .digits {
+  font-size: clamp(40px, 4.2vw, 62px);
+}
+.countFace > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.noCatalog {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: start;
+  gap: 14px;
+}
+.matrix i {
+  aspect-ratio: 1.4;
+  border-radius: 7px;
+}
+.matchrow {
+  display: grid;
+  grid-template-columns: 46px 1fr 88px;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+.choice {
+  padding: 11px;
+  background: var(--soft);
+  border-radius: 12px;
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.choice small {
+  display: block;
+}
+.assignment {
+  overflow-wrap: anywhere;
+}
+.assignment > small {
+  padding: 4px;
+}
+.bottom {
+  flex-wrap: wrap;
+}
+.board small {
+  font-size: 0.65em;
+  display: block;
+}
+.board .row button {
+  color: white;
+}
+@media screen and (max-width: 740px) {
+  .actionbar {
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .actionbar button {
+    font-size: 13px;
+    padding: 7px 9px;
+    flex: 1;
+  }
+  .actionbar button svg {
+    width: 15px;
+  }
+  .countFace > div {
+    gap: 0;
+    flex-direction: column;
+    align-items: start;
+  }
+  .dayMatrix {
+    gap: 2px;
+  }
+  .dayMatrix > div {
+    padding: 3px 1px;
+    border-radius: 7px;
+  }
+  .dayMatrix b {
+    font-size: 14px;
+  }
+  .dayMatrix small {
+    font-size: 11px;
+  }
+  .noCatalog p,
+  .noCatalog .outline {
+    font-size: 12px;
+  }
+  .noCatalog .outline {
+    white-space: normal;
+    padding: 6px;
+  }
+  .noCatalog h3 {
+    font-size: 15px;
+  }
+  .weekFilters small {
+    font-size: 12px;
+  }
+}
+@media print {
+  .actionbar,
+  .weekFilters,
+  .assignment .delay {
+    display: none;
+  }
+}
+.compare {
+  background: white;
+  padding: 16px 20px;
+  border-radius: 20px;
+}
+.compare button {
+  white-space: normal;
+  width: 100%;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  text-align: left;
+  font-size: 14px;
+}
+.compare button span {
+  color: var(--muted);
+}
+form a {
+  color: inherit;
+}
+.joined {
+  padding: 8px;
+}
+.joined > div {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.joined > div button {
+  width: auto;
+  font-size: 12px;
+  padding: 4px;
+}
+@media screen and (max-width: 740px) {
+  .view1 .weekTools h3 {
+    display: none;
+  }
+  .view1 .weekTools {
+    margin: 10px 0;
+  }
+  .actionbar:has(button:nth-child(5)) {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+  }
+  .actionbar:has(button:nth-child(5)) button {
+    grid-column: span 2;
+  }
+  .actionbar:has(button:nth-child(5)) button:nth-child(n + 4) {
+    grid-column: span 3;
+  }
+}
+@media print {
+  .joined > div button:first-child {
+    display: inline-flex;
+  }
+  .quota {
+    display: none;
+  }
+}
