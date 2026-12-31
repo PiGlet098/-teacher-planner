@@ -15,6 +15,8 @@ import {
   setSubject,
 } from "./model";
 import "./semester.css";
+import { PrintMark } from "./PrintArt";
+import { monthName } from "./widgets";
 
 function Dates({ label, pair, change }) {
   return (
@@ -214,6 +216,9 @@ export function Semester({
             const cells = Array.from({ length: 7 }, (_, n) =>
               plan.days.find((x) => x.d === add(m, n)),
             );
+            const boundary = cells.find(
+              (x) => x && (x.d === plan.from || x.d.endsWith("-01")),
+            );
             const labels = [
               ...new Set(
                 cells
@@ -222,8 +227,20 @@ export function Semester({
               ),
             ];
             return (
-              <div className="spLine" key={m}>
+              <div className={"spLine" + (boundary ? " newMonth" : "")} key={m}>
                 <div className="spNo">
+                  {boundary && (
+                    <div className="monthInk">
+                      <PrintMark
+                        type={
+                          ["flower", "spark", "burst"][
+                            Number(boundary.d.slice(5, 7)) % 3
+                          ]
+                        }
+                      />
+                      {monthName(boundary.d).slice(0, 3).toUpperCase()}
+                    </div>
+                  )}
                   <b>{String(i + 1).padStart(2, "0")}</b>
                   {labels.map((v) => (
                     <small key={v}>{v}</small>
@@ -247,6 +264,8 @@ export function Semester({
                       key={n}
                       type="button"
                       data-date={d}
+                      data-sub={x.sub}
+                      data-special={x.special}
                       title={tip}
                       aria-label={tip}
                       onClick={() => dayEdit(d)}
@@ -262,7 +281,9 @@ export function Semester({
                         .join(" ")}
                     >
                       <span>{bound ? md(d) : Number(d.slice(-2))}</span>
-                      <b>{short(x.sub)}</b>
+                      <b className="inkSubject" data-sub={x.sub}>
+                        {short(x.sub)}
+                      </b>
                       <em>
                         {x.exams.length && x.sub !== "考試"
                           ? "考"
@@ -286,11 +307,17 @@ export function Semester({
         </section>
         <aside className="spAside">
           <section>
-            <h2>天數分配</h2>
+            <h2>
+              天數分配
+              <PrintMark type="flower" />
+            </h2>
             <div className="spTotals">
               {planSubjects.slice(0, 6).map((v) => (
                 <div key={v}>
-                  <span>{v}</span>
+                  <span className="subKey">
+                    <i className="inkSubject" data-sub={v} />
+                    {v}
+                  </span>
                   <strong>{plan.counts[v]}</strong> 天
                 </div>
               ))}

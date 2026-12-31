@@ -1,3 +1,4 @@
+import { PaperCut } from "./PrintArt";
 import React, { useState, useRef } from "react";
 import { Undo2, ChevronLeft, ChevronRight } from "lucide-react";
 import { grades, phases, studentVersion, assessmentId, add } from "./model";
@@ -518,6 +519,7 @@ export default function RegisterSheet({
       )}
       {!blocks.length && (
         <div className="empty">
+          <PaperCut />
           <h3>
             {batch
               ? "這天沒有符合的" + sub + "安排"

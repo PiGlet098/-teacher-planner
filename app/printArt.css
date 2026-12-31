@@ -1,0 +1,696 @@
+/* 拾頁 · two inks, uncoated stock */
+:root {
+  --paper: #fcfcf9;
+  --ink: #1b1b19;
+  --rule: #d9d9d5;
+  --soft: #f1f1ee;
+  --round: 10px;
+  --shadow: none;
+  --display: "Helvetica Neue", Arial, "Noto Sans TC", "PingFang TC", sans-serif;
+}
+body {
+  background: #efefed;
+}
+header .wrap,
+body:has(.sp) header .wrap,
+body:has(.pg) header .wrap {
+  padding: 14px 0 12px;
+  border-bottom: 1px solid var(--ink);
+  margin-bottom: 16px;
+}
+.brand {
+  letter-spacing: 0.07em;
+}
+.brand span {
+  border-color: #989895;
+}
+header .tools button {
+  background: none;
+  border-radius: 5px;
+}
+header .tools button:hover {
+  background: white;
+}
+nav.mainDock {
+  border: 1px solid #cacac6;
+  border-radius: 20px;
+  box-shadow: 0 3px 9px #2020200b;
+  background: var(--paper);
+}
+nav.mainDock button {
+  border-radius: 14px;
+}
+main.wrap
+  :is(
+    .tabs,
+    .context > .row,
+    .select select,
+    .outline,
+    .dark,
+    .filters input,
+    .filters select,
+    .actionbar button,
+    .sheetTools button,
+    .wkBar button,
+    .spRange,
+    .spHead > select
+  ) {
+  border-radius: 7px;
+  box-shadow: none;
+}
+main.wrap .tabs {
+  padding: 3px;
+  background: #e1e1de;
+  gap: 2px;
+}
+main.wrap .tabs button {
+  border-radius: 5px;
+  padding-block: 6px;
+  min-height: 37px;
+}
+main.wrap .planNav .tabs {
+  background: none;
+  border-bottom: 1px solid #c3c3bf;
+  gap: 24px;
+  padding: 0;
+}
+main.wrap .planNav .tabs button {
+  border-radius: 0;
+  padding-inline: 0;
+}
+main.wrap .outline {
+  border: 1px solid #aaa9a4;
+  background: transparent;
+}
+main.wrap .outline:hover {
+  background: white;
+  border-color: var(--ink);
+}
+main.wrap .dark {
+  background: var(--ink);
+  color: #fff;
+}
+main.wrap .context > .row {
+  padding: 2px;
+  background: var(--paper);
+}
+main.wrap .context > .row select {
+  background: transparent;
+}
+main.wrap .toolbar,
+.pg .toolbar,
+.spHead,
+.wk:not(.wkBoard) > .wkBar {
+  margin: 0 0 14px;
+}
+main.wrap :is(.toolbar, .spHead) h1,
+.wk:not(.wkBoard) > .wkBar h2 {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font: 800 clamp(23px, 2.35vw, 32px)/1.22 var(--display);
+  letter-spacing: 0.035em;
+}
+.printMark {
+  width: 1.06em;
+  height: 1.06em;
+  flex: none;
+  display: inline-block;
+  vertical-align: middle;
+  pointer-events: none;
+}
+.printMark.index {
+  width: 0.86em;
+}
+.paperCut {
+  width: clamp(142px, 16vw, 216px);
+  height: auto;
+  display: block;
+  margin: 0 auto 18px;
+}
+main.wrap
+  :is(
+    .empty,
+    .sheetPaper,
+    .catLayout,
+    .pgSheet,
+    .widget,
+    .summary,
+    .layout > section
+  ) {
+  border-radius: 3px 3px 14px 3px;
+  box-shadow: none;
+  background: var(--paper);
+  border-top: 2px solid var(--ink);
+}
+main.wrap .empty {
+  padding: clamp(32px, 6vw, 86px) 12px;
+  border-bottom: 1px solid var(--ink);
+  border-radius: 0;
+}
+main.wrap .empty h3 {
+  font-size: 19px;
+}
+main.wrap .empty button {
+  border-radius: 0;
+  border-bottom: 1px solid;
+  padding: 5px 0;
+}
+/* Subject printing blocks. Keep the lettering upright inside rotated shapes. */
+.inkSubject {
+  --size: 30px;
+  --fill: var(--ink);
+  --letter: white;
+  isolation: isolate;
+  display: inline-grid;
+  place-items: center;
+  vertical-align: middle;
+  position: relative;
+  flex: none;
+  width: var(--size);
+  height: var(--size);
+}
+.inkSubject:is(
+  [data-sub="國語"],
+  [data-sub="數學"],
+  [data-sub="社會"],
+  [data-sub="自然"],
+  [data-sub="閱讀"],
+  [data-sub="彈性"],
+  [data-sub="複習"]
+) {
+  color: var(--letter);
+  border: none;
+  background: none;
+  min-width: 0;
+}
+.inkSubject:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  box-sizing: border-box;
+}
+.inkSubject[data-sub="國語"]:before {
+  border-radius: 50%;
+  background: var(--fill);
+}
+.inkSubject[data-sub="社會"]:before {
+  border-radius: 22%;
+  inset: 4%;
+  background: var(--fill);
+}
+.inkSubject[data-sub="數學"]:before {
+  background: var(--fill);
+  inset: 6%;
+  transform: rotate(45deg);
+  border-radius: 9%;
+}
+.inkSubject[data-sub="自然"]:before {
+  background: var(--fill);
+  inset: 11% -10%;
+  border-radius: 999px;
+}
+.inkSubject[data-sub="閱讀"]:before {
+  background: var(--fill);
+  inset: 2% 3%;
+  border-radius: 50% 50% 6% 6%;
+}
+.inkSubject[data-sub="複習"]:before {
+  background: var(--fill);
+  clip-path: polygon(22% 0, 78% 0, 100% 50%, 78% 100%, 22% 100%, 0 50%);
+}
+.inkSubject[data-sub="彈性"] {
+  --letter: var(--fill);
+}
+.inkSubject[data-sub="彈性"]:before {
+  border: 1.5px dashed var(--fill);
+  border-radius: 50%;
+}
+.inkSubject:is([data-sub="休假"], [data-sub="考試"], [data-sub="停排"]) {
+  background: none;
+  border: 0;
+  color: #686866;
+}
+.inkSubject[data-sub="考試"]:before {
+  border: 2px double currentColor;
+}
+.day.chosen .inkSubject {
+  --fill: white;
+  --letter: var(--ink);
+}
+.day.chosen .inkSubject[data-sub="彈性"] {
+  --letter: white;
+}
+.subKey {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.subKey i.inkSubject {
+  --size: 12px;
+}
+/* Chronological spread */
+body:has(.sp) header .wrap {
+  margin-bottom: 4px;
+}
+.sp {
+  --line: #c9c9c4;
+  --hint: #51514e;
+}
+.sp .spSheet {
+  padding: 0;
+  border-radius: 0;
+  background: var(--paper);
+  border-top: 3px solid var(--ink);
+}
+.sp .spLine {
+  grid-template-columns:
+    clamp(110px, 10.6vw, 145px) repeat(5, minmax(0, 1fr))
+    repeat(2, minmax(0, 0.74fr));
+}
+.sp .spHeader {
+  height: 32px;
+  border-bottom: 1px solid var(--ink);
+  font-weight: 700;
+  color: var(--ink);
+}
+.sp .spNo {
+  display: grid;
+  grid-template-columns: 1fr 37%;
+  grid-template-rows: 1fr auto;
+  align-items: center;
+  gap: 0;
+  padding: 3px 7px 3px 3px;
+}
+.spNo b {
+  grid-area: 1/2;
+  text-align: right;
+  font: 700 clamp(23px, 2.1vw, 31px)/1 var(--display);
+  letter-spacing: -0.055em;
+  color: #3c3c3a;
+}
+.sp .spNo small {
+  grid-column: 1/-1;
+  justify-self: end;
+  line-height: 1.15;
+}
+.monthInk {
+  grid-area: 1/1;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font: 900 clamp(15px, 1.28vw, 21px)/1 var(--display);
+  letter-spacing: -0.055em;
+  color: var(--ink);
+}
+.monthInk .printMark {
+  width: 1.15em;
+  height: 1.15em;
+}
+.sp .spLine.newMonth .spNo {
+  box-shadow: inset 0 2px var(--ink);
+}
+.sp .spCell,
+.sp .spOutside {
+  border: 0;
+}
+.sp .spCell span {
+  left: 5px;
+  top: 5px;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1;
+}
+.sp .spCell b {
+  margin: 0 0 0 10px;
+  font-size: 17px;
+  line-height: 1;
+  font-weight: 650;
+  --size: 32px;
+}
+.sp .spCell.spOff b {
+  font-size: 16px;
+}
+.sp .spOff,
+.sp .spOutside {
+  background: #f2f2ee;
+}
+.sp .spCell.spOff span {
+  color: #757570;
+}
+.sp .spSpecial[data-special="閱讀・預習週"] {
+  background: #eaeae6;
+}
+.sp .spSpecial[data-special="考前複習週"] {
+  background: #dcdcd9;
+}
+.sp .spSpecial b {
+  --fill: #454543;
+}
+.sp .spBoundary {
+  box-shadow: inset 0 2.5px var(--ink);
+}
+.sp .spBoundary span {
+  font-weight: 800;
+}
+.sp .spNow {
+  outline: 1.5px solid var(--ink);
+  outline-offset: -2px;
+}
+.sp .spNow span,
+.sp .spNow.spOff span {
+  border-radius: 2px;
+  background: var(--ink);
+  color: white;
+  padding: 2px 3px;
+  top: 3px;
+  left: 3px;
+}
+.sp .spCell em:not(:empty) {
+  padding: 1px 2px;
+  background: var(--paper);
+  border-bottom: 1px solid var(--ink);
+}
+.sp .spCell:hover {
+  background: #e5e5df;
+}
+.sp .spKey {
+  padding: 8px 6px;
+  background: #efefed;
+}
+.spAside section {
+  border-radius: 0;
+  background: none;
+  border-top: 3px solid var(--ink);
+}
+.spAside h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 800;
+}
+.spAside h2 .printMark {
+  width: 26px;
+  height: 26px;
+}
+.spAside .spTools {
+  background: var(--paper);
+  border-top: 1px solid var(--ink);
+}
+.spSummary {
+  border-top: 1px solid var(--ink);
+}
+.spTotals strong,
+.spSummary strong {
+  font-family: var(--display);
+  font-weight: 750;
+}
+.spAside .spTools button {
+  border-radius: 0;
+}
+/* Week, register, progress & index */
+.wk:not(.wkBoard) {
+  margin: 0;
+  padding: 0;
+  background: none;
+}
+.wk:not(.wkBoard) > .wkSheet {
+  border-top: 3px solid var(--ink);
+  background: var(--paper);
+}
+.wk:not(.wkBoard) .wkSheet :is(th, td) {
+  background: var(--paper);
+  border-radius: 0;
+  border-color: #d6d6d1;
+}
+.wk:not(.wkBoard) .wkSheet thead th {
+  border-bottom: 1px solid var(--ink);
+}
+.wk:not(.wkBoard) .wkSheet thead small {
+  font-size: 13px;
+  color: #535351;
+}
+.wk:not(.wkBoard) .wkSheet thead strong {
+  font: 750 20px/1 var(--display);
+  letter-spacing: -0.04em;
+  color: var(--ink);
+}
+.wk:not(.wkBoard) .wkSheet .wkNow small,
+.wk:not(.wkBoard) .wkSheet .wkNow strong {
+  color: #fff;
+  border-radius: 3px;
+}
+.wk:not(.wkBoard) .wkSheet thead b {
+  font-size: 18px;
+}
+.wkSheet i.inkSubject {
+  --size: 14px;
+  margin: 0 7px 3px 0;
+}
+.wk:not(.wkBoard) .wkSheet tbody th {
+  font-weight: 800;
+  border-right: 1px solid var(--ink);
+}
+.wk:not(.wkBoard) .wkSheet td.wkOff {
+  background: #e7e7e3;
+}
+.wk:not(.wkBoard) .wkSheet td button {
+  border-radius: 0;
+}
+.wk:not(.wkBoard) .wkBar button:not(.dark) {
+  background: var(--paper);
+}
+.sheetPaper h3,
+.catBook h3 {
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+.sheetPaper h3:before {
+  content: "";
+  display: inline-block;
+  width: 18px;
+  height: 10px;
+  border-radius: 18px 18px 0 0;
+  margin-right: 10px;
+  background: var(--ink);
+}
+.sheetScroll thead th {
+  background: #e9e9e5;
+}
+.sheetScroll thead .dueHead {
+  background: var(--ink);
+}
+.sheetScroll .pin2 {
+  border-right-color: #797974;
+}
+.pgSheet .pgNumbers strong {
+  font: 800 27px/1.15 var(--display);
+  letter-spacing: -0.045em;
+}
+.pgSheet .pgTrack,
+.pgSheet .pgTrack div {
+  border-radius: 2px;
+}
+.pgSheet .pgTop {
+  border-bottom: 1px solid var(--ink);
+}
+.pgSheet .pgRow {
+  border-color: #d5d5d0;
+}
+.pgSheet .pgName {
+  letter-spacing: 0.04em;
+}
+.pgSheet .pgLine:hover {
+  background: #f4f4f0;
+}
+.view2 .filters select,
+.view2 .filters input {
+  background: var(--paper);
+  border: 1px solid #cccac6;
+}
+.catBook summary {
+  border-top: 1px solid var(--ink);
+  padding: 10px 0;
+}
+.catBook summary small {
+  font-variant-numeric: tabular-nums;
+}
+.catBook thead th {
+  background: #eaeae6;
+  border-radius: 0;
+}
+.catStats section {
+  border-radius: 0;
+  border-top: 1px solid var(--ink);
+  background: #eeeee9;
+}
+.inkKind {
+  border-bottom: 1px solid #aaa;
+  padding: 2px;
+}
+.inkKind[data-kind="必寫"] {
+  background: var(--ink);
+  color: white;
+  border: 0;
+  padding: 2px 5px;
+}
+.inkKind[data-kind="選寫"] {
+  border-bottom-style: dashed;
+}
+.view0 .nav h1,
+.monthword {
+  text-transform: uppercase;
+  letter-spacing: -0.04em;
+}
+.view0 .grid {
+  gap: 0;
+  border-top: 2px solid var(--ink);
+}
+.view0 .day {
+  border: 0;
+  border-top: 1px solid #d5d5d1;
+  border-radius: 0;
+}
+.view0 .day .tag {
+  --size: 26px;
+  font-size: 14px;
+}
+.view0 .day.today > span {
+  text-decoration-thickness: 2px;
+}
+.view4 .widgetTitle .printMark {
+  margin-right: 8px;
+}
+.view4 .noCatalog .printMark {
+  width: 38px;
+  height: 38px;
+  margin-bottom: 12px;
+}
+.view4 .widgetTitle h2 {
+  font-weight: 800;
+}
+@media (max-width: 1100px) {
+  .sp .spCell b {
+    --size: 29px;
+    font-size: 16px;
+    margin-left: 11px;
+  }
+  .sp .spCell span {
+    font-size: 12px;
+    top: 4px;
+    left: 3px;
+  }
+  .sp .spBoundary b {
+    margin-top: 9px;
+  }
+  .sp .spSpread {
+    gap: 12px;
+  }
+}
+@media (max-width: 940px) {
+  .sp .spLine {
+    grid-template-columns: 105px repeat(5, minmax(0, 1fr)) repeat(
+        2,
+        minmax(0, 0.75fr)
+      );
+  }
+  .sp .spCell b {
+    --size: 30px;
+  }
+  .sp .spAside {
+    display: grid;
+  }
+}
+@media (max-width: 740px) {
+  header .wrap,
+  body:has(.pg) header .wrap {
+    padding: 11px 0;
+    margin-bottom: 12px;
+  }
+  main.wrap :is(.toolbar, .spHead) h1,
+  .wk:not(.wkBoard) > .wkBar h2 {
+    font-size: 21px;
+    gap: 7px;
+  }
+  main.wrap .tabs button {
+    padding-block: 4px;
+  }
+  .sp .spLine {
+    grid-template-columns: 47px repeat(7, minmax(0, 1fr));
+  }
+  .sp .spNo {
+    display: flex;
+    flex-direction: column;
+    padding: 1px;
+  }
+  .spNo b {
+    font-size: 18px;
+  }
+  .monthInk {
+    font-size: 11px;
+    gap: 1px;
+  }
+  .sp .spNo small {
+    font-size: 9px;
+    max-width: none;
+  }
+  .sp .spCell span {
+    font-size: 11px;
+    top: 3px;
+    left: 3px;
+  }
+  .sp .spCell b {
+    --size: 25px;
+    margin: 11px 0 0;
+    font-size: 14px;
+  }
+  .sp .spCell.spOff b {
+    font-size: 14px;
+  }
+  .sp .spNow span {
+    padding: 1px 2px;
+    top: 2px;
+  }
+  .sp .spCell em:not(:empty) {
+    padding: 0;
+    font-size: 9px;
+  }
+  .sp .spKey {
+    font-size: 10px;
+  }
+  .pgSheet .pgNumbers strong {
+    font-size: 24px;
+  }
+  .wk:not(.wkBoard) .wkBar {
+    gap: 5px;
+  }
+}
+@media (max-width: 370px) {
+  .sp .spCell b {
+    --size: 23px;
+    font-size: 13px;
+  }
+  .sp .spCell span {
+    font-size: 10px;
+  }
+  .sp .spHead {
+    gap: 4px;
+  }
+  .sp .spHead h1 {
+    font-size: 19px;
+  }
+}
+@media print {
+  .printMark,
+  .paperCut {
+    display: none;
+  }
+}
+@media (max-width: 740px) {
+  .sp .spNo small {
+    letter-spacing: -0.65px;
+    white-space: nowrap;
+  }
+}

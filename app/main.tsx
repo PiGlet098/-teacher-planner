@@ -98,6 +98,8 @@ import {
   defaultLimits,
 } from "./model";
 import { Stamp, priority, version, monthName } from "./widgets";
+import { PrintMark, PaperCut } from "./PrintArt";
+import "./printArt.css";
 const localDate = () =>
   iso(new Date(Date.now() - new Date().getTimezoneOffset() * 60000));
 let today = localDate();
@@ -226,7 +228,10 @@ function badge(v) {
     v && (
       <b
         title={v}
-        className={"tag c" + [...subjects, "休假", "考試", "停排"].indexOf(v)}
+        data-sub={v}
+        className={
+          "inkSubject tag c" + [...subjects, "休假", "考試", "停排"].indexOf(v)
+        }
       >
         {v === "複習" ? "複" : v[0]}
       </b>
@@ -506,7 +511,10 @@ function App() {
         </section>
         <section className="widget countdown">
           <div className="widgetTitle">
-            <h2>{exam}倒數</h2>
+            <h2>
+              <PrintMark type="burst" />
+              {exam}倒數
+            </h2>
             <button
               aria-label="設定考程"
               className="jump"
@@ -546,6 +554,7 @@ function App() {
           {title("評量總進度", 3)}
           {!list.length ? (
             <div className="noCatalog">
+              <PrintMark type="leaves" />
               <h3>
                 {items.some(
                   (x) => x.grade === g && eligible(x) && applies(s, x),
@@ -1604,7 +1613,10 @@ function App() {
     return (
       <>
         <div className="toolbar">
-          <h1>評量目錄</h1>
+          <h1>
+            <PrintMark type="index" />
+            評量目錄
+          </h1>
           <div className="row">
             <button className="outline" onClick={() => open("批次匯入與匯出")}>
               <Upload />
@@ -1685,7 +1697,7 @@ function App() {
         </div>
         {!visible.length && (
           <div className="empty">
-            <BookOpen size={36} />
+            <PaperCut book />
             <h3>沒有符合的教材</h3>
             <button onClick={() => open("批次匯入與匯出")}>
               下載模板或批次匯入 <ArrowRight />
@@ -1791,7 +1803,14 @@ function App() {
                                     P.{x.from}–{x.to}
                                   </td>
                                   <td>{x.phase}</td>
-                                  <td>{category(x).replace("選寫・", "")}</td>
+                                  <td>
+                                    <span
+                                      className="inkKind"
+                                      data-kind={x.kind}
+                                    >
+                                      {category(x).replace("選寫・", "")}
+                                    </span>
+                                  </td>
                                   <td>{x.note}</td>
                                   <td>
                                     <button
@@ -4281,7 +4300,10 @@ function App() {
         {page === 7 || page === 6 ? (
           <>
             <div className="toolbar">
-              <h1>評量登記</h1>
+              <h1>
+                <PrintMark type="flower" />
+                評量登記
+              </h1>
               {page === 7 && (
                 <button
                   className="outline"

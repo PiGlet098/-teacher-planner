@@ -1,3 +1,4 @@
+import { PrintMark } from "./PrintArt";
 import React, { useState } from "react";
 import { ChevronLeft, ChevronRight, Undo2, Maximize2, X } from "lucide-react";
 import {
@@ -209,7 +210,7 @@ export default function Week({
   return (
     <section className={"wk" + (board ? " wkBoard" : "")}>
       <div className="wkBar">
-        <h2>每週計畫</h2>
+        <h2>{!board && <PrintMark type="leaves" />}每週計畫</h2>
         {!board && (
           <button aria-label="上一週" onClick={() => navigate(add(date, -7))}>
             <ChevronLeft />
@@ -254,9 +255,18 @@ export default function Week({
               {days.map((d, i) => (
                 <th key={d} className={today === d ? "wkNow" : ""}>
                   <small>
-                    週{week[i]}　{md(d)}
+                    週{week[i]}　<strong>{md(d)}</strong>
                   </small>
-                  <b>{day(d, grades[0]).sub || "—"}</b>
+                  <b>
+                    {!board && (
+                      <i
+                        aria-hidden="true"
+                        className="inkSubject"
+                        data-sub={day(d, grades[0]).sub}
+                      />
+                    )}
+                    {day(d, grades[0]).sub || "—"}
+                  </b>
                   {!board && changeSubject(d, phase(t, grades[0], d))}
                 </th>
               ))}

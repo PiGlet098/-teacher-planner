@@ -1,3 +1,4 @@
+import { PrintMark } from "./PrintArt";
 import React, { useState } from "react";
 import { ChevronDown, SlidersHorizontal } from "lucide-react";
 import { overview, rates, rateFor, rateKey } from "./progress";
@@ -134,7 +135,10 @@ export default function Progress({
   return (
     <section className="pg">
       <div className="toolbar">
-        <h1>進度總覽</h1>
+        <h1>
+          <PrintMark type="burst" />
+          進度總覽
+        </h1>
         <div className="row">
           <button className="outline" onClick={legacy}>
             各校明細

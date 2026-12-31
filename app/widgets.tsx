@@ -19,36 +19,31 @@ export function version(v: string) {
 }
 export const priority = (v: string) =>
   (({ 必寫: "✦ ", 一般: "● ", 選寫: "○ ", 排除: "– " })[v] || "") + v;
-function scallop(n: number, depth: number) {
-  return Array.from({ length: 360 }, (_, i) => {
-    const a = (i * Math.PI) / 180,
-      r = 49 - (depth * (1 - Math.cos(a * n))) / 2;
-    return (
-      (50 + r * Math.cos(a)).toFixed(2) +
-      "," +
-      (50 + r * Math.sin(a)).toFixed(2)
-    );
-  }).join(" ");
-}
-const flower = scallop(12, 5),
-  petals = scallop(8, 9);
 export function Stamp({ subject }: { subject: string }) {
   const index = subjects.indexOf(subject);
   return (
     <span className="stamp">
       <svg aria-hidden="true" viewBox="0 0 100 100" fill="currentColor">
         {index === 0 ? (
-          <polygon points={petals} />
+          <circle cx="50" cy="50" r="46" />
         ) : index === 1 ? (
           <rect x="5" y="5" width="90" height="90" rx="20" />
         ) : index === 2 ? (
-          <circle cx="50" cy="50" r="48" />
+          <polygon points="50,0 100,50 50,100 0,50" />
         ) : index === 3 ? (
-          <path d="M50 7C94 -13 115 39 92 51C112 92 67 110 50 92C15 113 -10 72 8 51C-13 15 28 -9 50 7" />
+          <rect x="0" y="16" width="100" height="68" rx="34" />
         ) : index === 4 ? (
-          <path d="M50 0 Q62 32 100 50 Q62 69 50 100 Q35 66 0 50 Q37 32 50 0" />
+          <circle
+            cx="50"
+            cy="50"
+            r="46"
+            stroke="currentColor"
+            fill="none"
+            strokeDasharray="10 6"
+            strokeWidth="4"
+          />
         ) : index === 5 ? (
-          <polygon points={flower} />
+          <path d="M5 95V50a45 45 0 0 1 90 0V95Z" />
         ) : (
           <circle
             cx="50"
@@ -60,7 +55,9 @@ export function Stamp({ subject }: { subject: string }) {
           />
         )}
       </svg>
-      <b className={index < 0 ? "hollow" : ""}>{subject?.[0] || "–"}</b>
+      <b className={index < 0 || index === 4 ? "hollow" : ""}>
+        {subject?.[0] || "–"}
+      </b>
     </span>
   );
 }
