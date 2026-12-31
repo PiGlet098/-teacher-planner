@@ -1101,7 +1101,7 @@ function Personal({ group, t, x, d, g, items, get, commit, records }) {
         )),
       )}
       {!people.length ? (
-        <small>尚無對應版本，請到「更多」設定匿名名單與科目版本。</small>
+        <small>尚無對應版本，請到「更多」開啟學生管理設定科目版本。</small>
       ) : (
         <>
           <select
@@ -1109,10 +1109,10 @@ function Personal({ group, t, x, d, g, items, get, commit, records }) {
             value={person}
             onChange={(e) => select(e.target.value)}
           >
-            <option value="">學生代號</option>
+            <option value="">選擇學生</option>
             {people.map((a) => (
               <option value={a.id} key={a.id}>
-                {a.code}
+                {a.name ? a.name + " · " + a.code : a.code}
               </option>
             ))}
           </select>

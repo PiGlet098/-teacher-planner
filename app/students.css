@@ -1,0 +1,331 @@
+.registerActions,
+.stuRow,
+.stuVersions,
+.stuItem {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.registerActions {
+  margin-left: auto;
+}
+.registerActions details {
+  position: relative;
+}
+.registerActions > button,
+.registerActions summary {
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  list-style: none;
+  color: var(--graphite);
+  width: 38px;
+  height: 38px;
+  background: white;
+  border-radius: 50%;
+}
+.registerActions summary::-webkit-details-marker {
+  display: none;
+}
+.registerActions details div {
+  position: absolute;
+  right: 0;
+  top: 42px;
+  padding: 6px;
+  background: white;
+  box-shadow: 0 4px 22px #17171718;
+  border-radius: 16px;
+  z-index: 10;
+}
+.registerActions details button {
+  width: 100%;
+  font-size: 14px;
+  padding: 12px 18px;
+}
+#root .view7:has(.sheet) > .toolbar {
+  margin: 0 0 6px;
+}
+.sheet .sheetTools {
+  margin: 5px 0;
+  gap: 6px;
+}
+.sheet .sheetTools .tabs {
+  padding: 3px;
+  background: white;
+}
+#root .sheet .sheetTools .tabs button {
+  min-height: 34px;
+  padding: 5px 12px;
+  gap: 5px;
+}
+.sheet .gradeTabs button.active,
+.sheet .courseTabs button.active {
+  background: var(--soft);
+  color: var(--ink);
+  box-shadow: none;
+}
+.sheet .courseTabs .subjectMark {
+  --size: 21px;
+}
+.sheet .courseTabs button:not(.active) {
+  color: var(--muted);
+}
+.sheet .sheetUndo {
+  margin-left: auto;
+}
+.sheet .sheetInfo,
+.sheet .sheetUndo {
+  color: var(--graphite);
+  font-size: 14px;
+  padding: 8px 6px;
+}
+.sheet .sheetTerm .select select {
+  font-size: 14px;
+  min-height: 38px;
+  padding-block: 6px;
+}
+.sheet .sheetTerm .dark {
+  font-size: 14px;
+  min-height: 38px;
+  padding: 7px 14px;
+}
+.sheet .sheetLegend {
+  font-size: 13px;
+  padding: 3px 5px 6px;
+}
+.sheet .sheetScroll {
+  --a: 92px;
+  max-height: calc(100dvh - 345px);
+  min-height: 0;
+}
+.sheet .sheetScroll tbody .pin0 {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 3px;
+  line-height: 1.35;
+}
+.sheet .sheetScroll tbody .pin0 button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 4px;
+  width: 100%;
+}
+.sheet .sheetPaper {
+  margin: 10px 0;
+}
+.sheet .sheetScroll .pin1 {
+  font-size: 13px;
+}
+.students {
+  gap: 12px;
+  width: min(510px, 95vw);
+  padding: 22px;
+  overscroll-behavior: contain;
+}
+.students .toolbar {
+  margin: 0;
+}
+.students .toolbar h2 {
+  font-size: 21px;
+}
+.students small {
+  color: var(--muted);
+  line-height: 1.55;
+  display: block;
+}
+.students .stuRow {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.stuRow select {
+  margin-right: auto;
+}
+.stuRow button,
+.stuRow select {
+  font-size: 14px;
+  padding: 9px;
+}
+.stuRow svg,
+.stuItem svg {
+  width: 16px;
+  height: 16px;
+}
+.students section h3 {
+  margin: 5px 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+.students .stuItem {
+  justify-content: space-between;
+  width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+  padding: 9px 6px;
+}
+.stuItem small {
+  display: inline;
+  margin-left: 10px;
+  font-size: 12px;
+}
+.stuPair {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 10px;
+}
+.students label {
+  min-width: 0;
+}
+.students label :is(input, select) {
+  margin-top: 3px;
+  padding: 8px 10px;
+  font-size: 16px;
+  min-height: 40px;
+}
+.students input[type="file"] {
+  width: 100%;
+}
+.stuVersions {
+  font-size: 15px;
+  padding: 4px 0;
+  flex-wrap: wrap;
+}
+.stuVersions button {
+  border-radius: 24px;
+  background: var(--soft);
+  padding: 7px 12px;
+  font-size: 14px;
+  min-height: 37px;
+}
+.stuVersions button:first-of-type {
+  margin-left: auto;
+}
+.stuVersions button[aria-pressed="true"] {
+  background: var(--chosen, var(--pebble));
+  color: var(--ink);
+}
+.stuVersions .subjectMark {
+  --size: 24px;
+}
+.students footer {
+  margin: 0;
+  gap: 4px;
+}
+.students footer button {
+  padding: 9px 12px;
+  font-size: 14px;
+}
+.stuPreview {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.stuPreview div {
+  padding: 7px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+.stuPreview span {
+  color: #914836;
+  font-size: 13px;
+}
+@media (max-width: 860px) {
+  .sheet .sheetScroll {
+    --a: 74px;
+    max-height: max(245px, calc(100dvh - 380px));
+  }
+  #root .sheet .sheetTools .tabs button {
+    padding: 5px 8px;
+  }
+  .sheet .sheetTools .courseTabs {
+    order: 3;
+    width: 100%;
+  }
+  .sheet .courseTabs button {
+    flex: 1;
+  }
+}
+@media (max-width: 520px) {
+  .sheet .sheetTools {
+    gap: 4px;
+  }
+  .sheet .sheetScroll {
+    --a: 68px;
+  }
+  .sheet .sheetTerm .select select {
+    font-size: 12px;
+    padding: 6px 23px 6px 9px;
+    max-width: 144px;
+  }
+  .sheetTerm .select > svg:first-child {
+    display: none;
+  }
+  .sheet .sheetTerm .dark {
+    font-size: 13px;
+    padding: 6px 9px;
+  }
+  #root .sheet .sheetTools .tabs button {
+    font-size: 13px;
+    padding-inline: 8px;
+  }
+  .sheet .sheetUndo {
+    font-size: 13px;
+    padding-inline: 4px;
+    gap: 3px;
+  }
+  .sheet .sheetInfo {
+    padding-inline: 4px;
+  }
+  .students {
+    padding: 16px;
+    gap: 10px;
+  }
+  .students .stuRow button,
+  .students .stuRow select {
+    font-size: 13px;
+    padding: 8px 6px;
+  }
+  .stuVersions {
+    font-size: 14px;
+    gap: 4px;
+  }
+  .stuVersions button {
+    padding: 7px 10px;
+  }
+  .students footer button {
+    font-size: 13px;
+    padding: 9px 7px;
+  }
+}
+@media (max-width: 380px) {
+  #root .sheet .sheetTools .tabs button {
+    padding-inline: 5px;
+    font-size: 12px;
+  }
+  .sheet .sheetTerm .select select {
+    font-size: 12px;
+    max-width: 129px;
+    padding-left: 6px;
+    padding-right: 15px;
+  }
+  .sheet .sheetTerm .select > svg:last-child {
+    right: 2px;
+    width: 13px;
+  }
+  .sheet .sheetTerm .dark {
+    font-size: 12px;
+    padding-inline: 7px;
+  }
+  .sheet .sheetUndo svg {
+    display: none;
+  }
+  .stuVersions button {
+    padding-inline: 8px;
+  }
+  .stuRow svg {
+    display: none;
+  }
+}
+@media (max-height: 560px) {
+  .sheet .sheetScroll {
+    max-height: 65dvh;
+  }
+}

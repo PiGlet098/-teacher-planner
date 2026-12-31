@@ -1,6 +1,7 @@
+import { SubjectMark } from "./SubjectMark";
 import { PaperCut } from "./PrintArt";
 import React, { useState, useRef } from "react";
-import { Undo2, ChevronLeft, ChevronRight } from "lucide-react";
+import { Info, Undo2, ChevronLeft, ChevronRight } from "lucide-react";
 import { grades, phases, studentVersion, assessmentId, add } from "./model";
 import { orderRounds, inPhase } from "./catalog";
 import {
@@ -40,7 +41,7 @@ function Mark({ cell, pick, selected, menu, write }) {
     held.current = true;
     menu(cell);
   }
-  const name = row.code + " " + (cell.x.num || row.num || row.name);
+  const name = cell.display + " " + (cell.x.num || row.num || row.name);
   return (
     <td className={(scheduled ? "isDue " : "") + (selected ? "picked" : "")}>
       <button
@@ -100,6 +101,7 @@ export default function RegisterSheet({
   persist,
   library,
 }) {
+  const [legend, toggleLegend] = useState(false);
   const [grade, setGrade] = useState(() => preference("sheet-grade", grades));
   const [sub, setSub] = useState(() => preference("sheet-sub", subjects));
   const [date, setDate] = useState(today),
@@ -201,7 +203,7 @@ export default function RegisterSheet({
     const sc = t.schools.find((s) => s.id === a.school);
     const ver = studentVersion(a, sc, sub);
     if (!ver) {
-      if (!a.until) missing.push(a.code);
+      if (!a.until) missing.push(a.name || a.code);
       continue;
     }
     const k = JSON.stringify([a.grade, ver]);
@@ -274,7 +276,13 @@ export default function RegisterSheet({
             date: batch ? date : today,
             state: replaced.has(k) ? 7 : 0,
           };
-          const cell = { k, row, x, scheduled: batch && due.has(k) };
+          const cell = {
+            k,
+            row,
+            display: a.name || a.code,
+            x,
+            scheduled: batch && due.has(k),
+          };
           if (!closed(row)) unit.complete = false;
           cells.set(k, cell);
           col.cells.push(cell);
@@ -330,16 +338,7 @@ export default function RegisterSheet({
     }
   }
   function rosterEdit() {
-    open("匿名名單", {
-      school: t.schools[0].id,
-      grade,
-      subject: sub,
-      people: t.roster || [],
-      defaults: {},
-      count: 1,
-      codes: "",
-      from: today,
-    });
+    open("學生管理", { school: t.schools[0].id, grade });
   }
   function switchDate(d) {
     if (d) {
@@ -379,7 +378,7 @@ export default function RegisterSheet({
   ];
   return (
     <section className="todayDesk sheet">
-      <div className="sheetTools">
+      <div className="sheetTools sheetTerm">
         {termControl}
         <div className="tabs">
           {phases.map((v, i) => (
@@ -392,9 +391,6 @@ export default function RegisterSheet({
             </button>
           ))}
         </div>
-        <button className="outline" onClick={rosterEdit}>
-          匿名名單
-        </button>
         <button
           className="dark"
           onClick={() => {
@@ -434,7 +430,7 @@ export default function RegisterSheet({
             <button onClick={() => switchDate(today)}>今天</button>
           </div>
         ) : (
-          <div className="tabs">
+          <div className="tabs gradeTabs">
             {grades.map((v) => (
               <button
                 key={v}
@@ -446,18 +442,20 @@ export default function RegisterSheet({
             ))}
           </div>
         )}
-        <div className="tabs">
+        <div className="tabs courseTabs">
           {subjects.map((v) => (
             <button
               key={v}
               className={sub === v ? "active" : ""}
               onClick={() => change("sub", v)}
             >
+              <SubjectMark subject={v} />
               {v}
             </button>
           ))}
         </div>
         <button
+          className="sheetUndo"
           disabled={
             !db.lastBatch?.length || db.lastBatch.some((x) => x.term !== t.id)
           }
@@ -470,13 +468,23 @@ export default function RegisterSheet({
           <Undo2 size={16} />
           撤銷
         </button>
+        <button
+          className="sheetInfo"
+          aria-label="登記符號說明"
+          aria-expanded={legend}
+          onClick={() => toggleLegend(!legend)}
+        >
+          <Info />
+        </button>
       </div>
-      <div className="sheetLegend">
-        ✓ 已書寫　■ 已訂正　× 不用寫　△ 需補寫　兌 免寫　
-        <span>
-          {multi ? "點代號選當日任務，點回數選整欄" : "長按格子修改或清除"}
-        </span>
-      </div>
+      {legend && (
+        <div className="sheetLegend">
+          ✓ 已書寫　■ 已訂正　× 不用寫　△ 需補寫　兌 免寫　
+          <span>
+            {multi ? "點姓名選當日任務，點回數選整欄" : "長按格子修改或清除"}
+          </span>
+        </div>
+      )}
       {missing.length > 0 && (
         <button className="sheetMissing" onClick={rosterEdit}>
           {missing.join("、")} 尚未設定{sub}版本 · 設定名單
@@ -525,7 +533,7 @@ export default function RegisterSheet({
               ? "這天沒有符合的" + sub + "安排"
               : grade + "尚無可顯示的學生"}
           </h3>
-          {!batch && <button onClick={rosterEdit}>設定匿名名單與版本</button>}
+          {!batch && <button onClick={rosterEdit}>管理學生與版本</button>}
         </div>
       )}
       {blocks.map((b) => (
@@ -543,7 +551,7 @@ export default function RegisterSheet({
               <table>
                 <thead>
                   <tr>
-                    {["代號", "學校", "版本"].map((v, i) => (
+                    {["姓名", "學校", "版本"].map((v, i) => (
                       <th className={"pin pin" + i} key={v} rowSpan={2}>
                         {v}
                       </th>
@@ -604,16 +612,19 @@ export default function RegisterSheet({
                       .filter((c) => c.scheduled);
                     return (
                       <tr key={a.id}>
-                        <th className="pin pin0">
+                        <th
+                          className="pin pin0"
+                          title={a.name ? a.name + " · " + a.code : a.code}
+                        >
                           {multi ? (
                             <button
                               title="選取這位學生的當日評量"
                               onClick={() => toggle(targets)}
                             >
-                              {a.code}
+                              {a.name || a.code}
                             </button>
                           ) : (
-                            a.code
+                            a.name || a.code
                           )}
                         </th>
                         <td className="pin pin1" title={a.sc?.name}>
@@ -656,7 +667,7 @@ export default function RegisterSheet({
           <h3>
             {menu.many
               ? "已選 " + chosen.length + " 格"
-              : menu.row.code + " · " + menu.x.ver + " " + menu.x.num}
+              : menu.display + " · " + menu.x.ver + " " + menu.x.num}
           </h3>
           {!menu.many && (
             <p>

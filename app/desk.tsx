@@ -21,7 +21,6 @@ import {
   week,
   wd,
   md,
-  uid,
   add,
   slot,
   phaseAt,
@@ -39,7 +38,6 @@ import {
   undo,
   catalog,
   snapshot,
-  codePattern,
 } from "./register";
 export const work = {
   mode: -1,
@@ -66,252 +64,6 @@ export function answerLink(url) {
       查看解答 <ExternalLink />
     </a>
   );
-}
-const versions = ["康軒", "翰林", "南一"];
-export function Roster({ t, o, today, redraw }) {
-  const sc = t.schools.find((a) => a.id === o.school);
-  const people = o.people.filter(
-    (a) => a.school === o.school && a.grade === o.grade && !a.until,
-  );
-  const options = Array.from(
-    new Set<string>([
-      ...versions,
-      ...t.books.map((b) => b.ver),
-      ...t.plans.map((p) => p.quick?.ver).filter(Boolean),
-    ]),
-  );
-  function generate() {
-    const count = Number(o.count);
-    if (!Number.isInteger(count) || count < 1 || count > 100)
-      return alert("請輸入 1 至 100 人");
-    const used = new Set(o.people.map((x) => x.code));
-    let next = 1;
-    o.codes = Array.from({ length: count }, () => {
-      while (used.has("A" + String(next).padStart(2, "0"))) next++;
-      return "A" + String(next++).padStart(2, "0");
-    }).join(" ");
-    redraw();
-  }
-  function addGroup() {
-    const codes = o.codes
-      .toUpperCase()
-      .split(/[，、,\s]+/)
-      .filter(Boolean);
-    if (!codes.length || codes.some((c) => !codePattern.test(c)))
-      return alert("請只用 0–3 個英文字母與 1–6 位數字，例如 A01、A02");
-    if (
-      new Set(codes).size !== codes.length ||
-      codes.some((c) => o.people.some((x) => x.code === c))
-    )
-      return alert("此學期已有相同代號，請改用其他代號");
-    if (!o.from) return alert("請指定起始日");
-    o.people.push(
-      ...codes.map((code) => ({
-        id: uid(),
-        code,
-        grade: o.grade,
-        school: o.school,
-        versions: { ...o.defaults },
-        from: o.from,
-      })),
-    );
-    o.codes = "";
-    redraw();
-  }
-  return (
-    <>
-      <p>{t.name} · 只用代號，不填姓名。各科版本預設沿用學校設定。</p>
-      <div className="pair">
-        <label>
-          學校
-          <select
-            aria-label="名單學校"
-            value={o.school}
-            onChange={(e) => {
-              o.school = e.target.value;
-              o.defaults = {};
-              redraw();
-            }}
-          >
-            {t.schools.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          年級
-          <select
-            aria-label="名單年級"
-            value={o.grade}
-            onChange={(e) => {
-              o.grade = e.target.value;
-              o.defaults = {};
-              redraw();
-            }}
-          >
-            {grades.map((v) => (
-              <option key={v}>{v}</option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <div className="pair">
-        <label>
-          加入人數
-          <input
-            type="number"
-            min="1"
-            max="100"
-            defaultValue={o.count}
-            onChange={(e) => (o.count = e.target.value)}
-          />
-        </label>
-        <button type="button" className="outline" onClick={generate}>
-          產生代號
-        </button>
-      </div>
-      <label>
-        匿名代號
-        <input
-          placeholder="A01 A02 A03"
-          defaultValue={o.codes}
-          onChange={(e) => (o.codes = e.target.value)}
-        />
-      </label>
-      <label>
-        從哪一天開始清點
-        <input
-          type="date"
-          defaultValue={o.from}
-          onChange={(e) => (o.from = e.target.value)}
-        />
-      </label>
-      <label>
-        指定科目版本（可選）
-        <select
-          value={o.subject}
-          aria-label="代號科目"
-          onChange={(e) => {
-            o.subject = e.target.value;
-            redraw();
-          }}
-        >
-          {courses.map((v) => (
-            <option key={v}>{v}</option>
-          ))}
-        </select>
-      </label>
-      <div className="row">
-        <select
-          aria-label="新代號版本"
-          value={o.defaults[o.subject] || ""}
-          onChange={(e) => {
-            o.defaults[o.subject] = e.target.value;
-            redraw();
-          }}
-        >
-          <option value="">
-            依學校 · {sc.versions[o.grade + o.subject]?.ver || "未指定"}
-          </option>
-          {options.map((v) => (
-            <option key={v}>{v}</option>
-          ))}
-        </select>
-        <button type="button" className="outline" onClick={addGroup}>
-          加入這一組
-        </button>
-      </div>
-      {people.length > 0 && (
-        <>
-          <h3>
-            {sc.name} · {o.grade} · {people.length} 人
-          </h3>
-          {people.map((a) => (
-            <div className="person" key={a.id}>
-              <b>{a.code}</b>
-              <select
-                aria-label={a.code + o.subject}
-                value={a.versions[o.subject] || ""}
-                onChange={(e) => {
-                  a.versions[o.subject] = e.target.value;
-                  redraw();
-                }}
-              >
-                <option value="">{o.subject} · 依學校</option>
-                {options.map((v) => (
-                  <option key={v}>{v}</option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={() => {
-                  if (
-                    confirm(
-                      "停止 " +
-                        a.code +
-                        " 從今日起的新安排？既有登記與過去紀錄保留。",
-                    )
-                  ) {
-                    a.until = today;
-                    redraw();
-                  }
-                }}
-              >
-                停用
-              </button>
-            </div>
-          ))}
-        </>
-      )}
-      {o.people
-        .filter((a) => a.until)
-        .map((a) => (
-          <button
-            key={a.id}
-            type="button"
-            onClick={() => {
-              delete a.until;
-              redraw();
-            }}
-          >
-            恢復 {a.code} · {a.grade}
-          </button>
-        ))}
-    </>
-  );
-}
-export function saveRoster(t, o) {
-  if (o.codes.trim()) {
-    const codes = o.codes
-      .toUpperCase()
-      .split(/[，、,\s]+/)
-      .filter(Boolean);
-    if (
-      !o.from ||
-      !codes.length ||
-      new Set(codes).size !== codes.length ||
-      codes.some(
-        (c) => !codePattern.test(c) || o.people.some((a) => a.code === c),
-      )
-    ) {
-      alert("請確認日期與代號。代號不能重複，請用 A01 等英數格式。");
-      return false;
-    }
-    o.people.push(
-      ...codes.map((code) => ({
-        id: uid(),
-        code,
-        grade: o.grade,
-        school: o.school,
-        versions: { ...o.defaults },
-        from: o.from,
-      })),
-    );
-  }
-  t.roster = o.people;
-  return true;
 }
 const modes = ["繳交清點", "集中批改", "訂正確認"];
 const steps = [[0, 1, 6], [2], [3]];
@@ -376,15 +128,9 @@ export function Desk({
     window.scrollTo(0, 0);
   };
   const roster = (x?: any) =>
-    open("匿名名單", {
+    open("學生管理", {
       school: x?.school || active.current[0]?.p.school || t.schools[0].id,
       grade: x?.grade || active.current[0]?.p.grade || grades[0],
-      subject: x?.sub || active.current[0]?.y?.sub || "數學",
-      people: t.roster || [],
-      defaults: {},
-      count: 1,
-      codes: "",
-      from: today,
     });
   if (history || work.mode >= 0)
     return <Queue {...{ db, today, history, save, go, redraw, queue, all }} />;
@@ -463,7 +209,7 @@ export function Desk({
             ))}
           </div>
           {due.length > count(due) && (
-            <small>依狀態分別計人，同一代號可能有多份評量。</small>
+            <small>依狀態分別計人，同一位學生可能有多份評量。</small>
           )}
           {scheduleGroups.length ? (
             scheduleGroups.map(([key, rows]) => {
@@ -510,14 +256,14 @@ export function Desk({
           )}
           {active.unresolved.size > 0 && (
             <button className="notice" onClick={() => roster()}>
-              {active.unresolved.size} 個代號尚未配對版本，請指定科目版本
+              {active.unresolved.size} 位學生尚未配對版本，請指定科目版本
             </button>
           )}
           <div className="paperFoot">
             {registered ? (
               <button onClick={() => roster()}>
                 <Users />
-                匿名名單
+                學生管理
               </button>
             ) : (
               <span />
@@ -568,7 +314,7 @@ export function Desk({
             <button className="startRoster" onClick={() => roster()}>
               <Users />
               <span>
-                設定匿名名單<small>按學校與年級一次建立，自動配對計畫</small>
+                學生管理<small>新增學生或批次匯入</small>
               </span>
               <ArrowUpRight />
             </button>
@@ -593,17 +339,28 @@ function Queue({ db, today, history, save, go, redraw, queue, all }) {
     ["sub", "科目"],
     ["ver", "版本"],
     ["round", "回次"],
-    ["code", "代號"],
+    ["student", "學生"],
     ["state", "狀態"],
   ];
+  const studentNames = new Map<string, string>(
+    db.terms.flatMap((t) =>
+      (t.roster || []).map((a) => [
+        t.id + ":" + a.id,
+        a.name ? a.name + " · " + a.code : a.code,
+      ]),
+    ),
+  );
+  const display = (x) => studentNames.get(x.term + ":" + x.person) || x.code;
   const value = (x, k) =>
-    k === "state"
-      ? stages[x.state]
-      : k === "round"
-        ? label(x)
-        : k === "term"
-          ? db.terms.find((a) => a.id === x.term)?.name
-          : x[k];
+    k === "student"
+      ? x.term + ":" + x.person
+      : k === "state"
+        ? stages[x.state]
+        : k === "round"
+          ? label(x)
+          : k === "term"
+            ? db.terms.find((a) => a.id === x.term)?.name
+            : x[k];
   const rows = history
     ? all
         .filter((x) =>
@@ -726,7 +483,12 @@ function Queue({ db, today, history, save, go, redraw, queue, all }) {
                     a.localeCompare(b, "zh-Hant", { numeric: true }),
                   )
               ).map((v) => (
-                <option key={v}>{v}</option>
+                <option key={v} value={v}>
+                  {k === "student"
+                    ? studentNames.get(v) ||
+                      all.find((x) => value(x, k) === v)?.code
+                    : v}
+                </option>
               ))}
             </select>
           ))}
@@ -816,7 +578,7 @@ function Queue({ db, today, history, save, go, redraw, queue, all }) {
                     {chosen.includes(x.id) && <Check />}
                   </span>
                   <span>
-                    <strong>{x.code}</strong>　{stages[x.state]}
+                    <strong>{display(x)}</strong>　{stages[x.state]}
                     <small>
                       {x.schoolName} · {x.date}
                       {x.changed && history ? " · 更新 " + x.changed : ""}

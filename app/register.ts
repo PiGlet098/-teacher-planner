@@ -93,7 +93,10 @@ export function collect(t, day) {
       const prior = entries.get(sheetId(p.p, person.id, assessmentId(p)));
       if (entries.has(id) || prior?.plan === p.id) continue;
       const ver = studentVersion(person, sc, y.sub);
-      if (!ver && versions.get(k)!.size > 1) {
+      if (
+        !ver &&
+        (person.versions?.[y.sub] === null || versions.get(k)!.size > 1)
+      ) {
         if (p.date === day) unresolved.add(person.code);
         continue;
       }
@@ -217,6 +220,7 @@ export function validRegister(t) {
           (a) =>
             a.id &&
             codePattern.test(a.code) &&
+            (a.name == null || typeof a.name === "string") &&
             a.versions &&
             grades.includes(a.grade),
         ))) &&

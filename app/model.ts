@@ -498,6 +498,8 @@ export function cycleAt(t, g, d) {
   return phaseAt(t.schools[0], g, d);
 }
 export function studentVersion(person, sc, sub) {
+  // null is explicitly unassigned. Legacy empty strings still inherit school defaults.
+  if (person.versions?.[sub] === null) return undefined;
   return person.versions?.[sub] || sc?.versions?.[person.grade + sub]?.ver;
 }
 export function schoolVersions(t, sc, g, sub, d) {

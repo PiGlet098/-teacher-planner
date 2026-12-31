@@ -1,5 +1,6 @@
 /// <reference path="./css.d.ts" />
 import Progress from "./Progress";
+import { Students, RegisterActions } from "./Students";
 import RegisterSheet from "./RegisterSheet";
 import CatalogSummary from "./CatalogSummary";
 import {
@@ -80,7 +81,7 @@ import {
   manualSubject,
   setSubject as updateSubject,
 } from "./model";
-import { Desk, work, resetDesk, Roster, saveRoster, answerLink } from "./desk";
+import { Desk, work, resetDesk, answerLink } from "./desk";
 import { tracked, validRegister, retainPast } from "./register";
 import {
   migrate,
@@ -2072,15 +2073,22 @@ function App() {
         );
         break;
       }
-      case "匿名名單":
-        body = <Roster t={t} o={o} today={today} redraw={render} />;
-        submit = () => {
-          db.terms.forEach(syncLinks);
-          retainPast(db, today);
-          return saveRoster(t, o);
-        };
-        break;
-
+      case "學生管理":
+        return (
+          <Students
+            t={t}
+            initial={o}
+            today={today}
+            download={download}
+            close={() => open()}
+            save={(people) => {
+              db.terms.forEach(syncLinks);
+              retainPast(db, today);
+              t.roster = people;
+              persist(false);
+            }}
+          />
+        );
       case "教材版本對照": {
         body = (
           <>
@@ -3109,20 +3117,9 @@ function App() {
               <button
                 type="button"
                 className="outline"
-                onClick={() =>
-                  open("匿名名單", {
-                    school: s.id,
-                    grade: g,
-                    subject: "數學",
-                    people: t.roster || [],
-                    defaults: {},
-                    count: 1,
-                    codes: "",
-                    from: today,
-                  })
-                }
+                onClick={() => open("學生管理", { school: s.id, grade: g })}
               >
-                匿名名單
+                學生管理
               </button>
               <button
                 type="button"
@@ -3584,7 +3581,7 @@ function App() {
           <>
             <p>
               上次下載備份　{lastBackup}
-              。請確認檔案已存妥。資料僅儲存在此瀏覽器。清除網站資料可能造成遺失，請定期下載完整備份，包含照片、所有學期與週計畫。
+              。請確認檔案已存妥。資料僅儲存在此瀏覽器。清除網站資料可能造成遺失，請定期下載完整備份，包含姓名、評量紀錄、照片與所有學期計畫，請妥善保管。
             </p>
             <button
               className="dark"
@@ -3812,25 +3809,25 @@ function App() {
                 <PrintMark type="flower" />
                 評量登記
               </h1>
-              {page === 7 && (
-                <button
-                  className="outline"
-                  onClick={() => {
+              {page === 7 ? (
+                <RegisterActions
+                  manage={() =>
+                    open("學生管理", {
+                      school: s.id,
+                      grade: localStorage.getItem("sheet-grade") || grades[0],
+                    })
+                  }
+                  history={() => go(6)}
+                  back={deskView}
+                  desk={() => {
                     deskView = !deskView;
                     work.mode = -1;
                     render();
                   }}
-                >
-                  {deskView ? "返回表格" : "清點批改"}
-                </button>
-              )}
-              {page === 6 ? (
+                />
+              ) : (
                 <button className="outline" onClick={() => go(7)}>
                   返回登記
-                </button>
-              ) : (
-                <button className="outline" onClick={() => go(6)}>
-                  歷史紀錄
                 </button>
               )}
             </div>
@@ -3917,19 +3914,10 @@ function App() {
                     <button onClick={() => versions()}>教材版本</button>
                     <button
                       onClick={() =>
-                        open("匿名名單", {
-                          school: s.id,
-                          grade: g,
-                          subject: "數學",
-                          people: t.roster || [],
-                          defaults: {},
-                          count: 1,
-                          codes: "",
-                          from: today,
-                        })
+                        open("學生管理", { school: s.id, grade: g })
                       }
                     >
-                      匿名名單
+                      學生管理
                     </button>
                     <button onClick={() => batch()}>批次安排</button>
                     <button
