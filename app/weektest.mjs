@@ -102,7 +102,9 @@ const open = async () => {
 };
 await open();
 const cell = a.locator('[aria-label="五年級 3/11"]');
+await a.setViewportSize({ width: 375, height: 812 });
 await cell.click();
+await a.screenshot({ path: "/tmp/pick.jpg" });
 const pick = (n) =>
   a
     .locator(".wkPick")
@@ -111,18 +113,30 @@ const pick = (n) =>
 assert.match(await pick(2).innerText(), /待訂正/);
 assert.match(await pick(3).innerText(), /期末曾安排/);
 assert.match(await a.locator(".wkPick").first().innerText(), /第3回/);
+assert.equal(await a.locator(".pickVersions [aria-pressed=true]").count(), 3);
+await btn("取消全選");
+assert.equal(await a.locator(".wkPick").count(), 0);
 await btn("全選");
-assert.match(await pick(4).innerText(), /無對應項目/);
+const shared = async (n) => {
+  const d = pick(n).locator("..").locator(".sharedPick");
+  await d.locator("summary").click();
+  return d;
+};
+const unmatched = await shared(4);
+assert.match(await unmatched.innerText(), /無對應項目/);
 a.once("dialog", (d) => d.dismiss());
-await pick(4).click();
+await unmatched.locator("button").click();
 assert.equal(await a.locator(".wkRow").count(), 0);
-await pick(1).click();
-assert.equal(await a.locator(".wkPick").filter({ hasText: "建議" }).count(), 1);
-assert.equal(await cell.locator(".entryLines").innerText(), "1");
+await (await shared(1)).locator("button").click();
+assert.equal(await a.locator(".wkRow").count(), 3);
+await btn("取消");
+assert.equal(await cell.locator(".entryLines").innerText(), "–");
+await cell.click();
+await (await shared(1)).locator("button").click();
+await a.screenshot({ path: "/tmp/picked.jpg" });
+await a.locator(".wkRow > summary").first().click();
 await a.getByText("開放兌換").first().click();
-assert.match(await cell.locator(".entryLines").innerText(), /康 1☆/);
-assert.match(await cell.locator(".entryLines").innerText(), /翰南 1/);
-await a.locator(".wkRow summary").first().click();
+await a.locator(".wkRow details summary").first().click();
 await a.getByLabel("學生代號").first().selectOption("a0");
 await a.getByLabel("替代回數").first().selectOption("康軒4");
 await a
@@ -137,18 +151,19 @@ await a
   .filter({ hasText: "加入個別" })
   .first()
   .click();
-await btn("完成");
+await btn("確認安排");
 await a.waitForTimeout(300);
 await open();
 assert.match(await a.locator(".wkFoot").innerText(), /改寫第4回/);
 await cell.click();
+await a.locator(".wkRow > summary").first().click();
 await a
   .locator(".wkRow button")
   .filter({ hasText: "取消安排" })
   .first()
   .click();
-await a.locator("dialog button").filter({ hasText: "復原" }).click();
-await btn("完成");
+await a.locator("dialog button[aria-label=復原]").click();
+await btn("確認安排");
 const screens = [
   [320, 710],
   [375, 812],
@@ -157,10 +172,22 @@ const screens = [
   [1024, 768],
   [1366, 850],
 ];
-assert.equal(await a.locator(".dayPlan").count(), 5);
-assert.equal(await a.locator(".gradeEntry").count(), 20);
+assert.equal(await a.locator(".dayPlan").count(), 1);
+assert.equal(await a.locator(".gradeEntry").count(), 4);
 for (const [width, height] of screens) {
   await a.setViewportSize({ width, height });
+  const tabs = a.locator(".leafIndex button");
+  assert.equal(await tabs.count(), 5);
+  const pos = await a.locator(".dayPlan").boundingBox();
+  for (const i of [0, 1, 2, 4, 3]) {
+    await tabs.nth(i).click();
+    assert.equal((await a.locator(".dayPlan").boundingBox()).x, pos.x);
+    assert.equal(await tabs.nth(i).getAttribute("aria-pressed"), "true");
+    assert.equal(
+      await a.locator(".leafIndex time[aria-current]").innerText(),
+      "3/11",
+    );
+  }
   await a.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
   assert(
     await a.evaluate(
@@ -173,6 +200,7 @@ for (const [width, height] of screens) {
   assert(await a.evaluate(() => document.body.scrollWidth <= innerWidth));
   await a.screenshot({ path: "/tmp/week" + width + ".png" });
 }
+await a.locator(".leafIndex button").nth(1).click();
 await btn("黑板模式");
 assert(!(await a.locator("header").isVisible()));
 assert.match(await a.locator(".wkBoard").innerText(), /A00/);
@@ -194,9 +222,12 @@ for (const [width, height] of screens) {
 await btn("全螢幕");
 await btn("退出全螢幕");
 await btn("下一週");
-const nextRange = await a.locator(".weekRange time").innerText();
+assert.match(await a.locator(".weekRange time").innerText(), /3\/15/);
 await btn("退出");
-assert.equal(await a.locator(".weekRange time").innerText(), nextRange);
+assert.equal(
+  await a.locator(".dayPlan").getAttribute("data-day"),
+  "2027-03-09",
+);
 await btn("上一週");
 await btn("下一週");
 await btn("上一週");
@@ -227,7 +258,7 @@ assert(
   await a.locator(".wkEdit").evaluate((el) => el.scrollWidth <= el.clientWidth),
 );
 await a.screenshot({ path: "/tmp/ed.png" });
-await btn("完成");
+await btn("確認安排");
 await btn("進度");
 await btn("各校明細");
 await a.locator(".context select").nth(2).selectOption(grade);

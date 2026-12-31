@@ -151,7 +151,18 @@ function announcement(t, g, d, sub, plans, items, get) {
 
 let undoWeek: any;
 // The app remounts on week navigation. Carry display state across that render only.
-let nextWeekView: { board: boolean; full: boolean } | undefined;
+let nextWeekView:
+  { board: boolean; full: boolean; origin?: string } | undefined;
+let resumeDay: string | undefined;
+const paper = (subject: string) =>
+  ({
+    國語: "#F0DCE5",
+    社會: "#E5DDEE",
+    數學: "#DCE8DC",
+    自然: "#D6E2EF",
+    彈性: "#F2F2F4",
+    休假: "#E5E5EA",
+  })[subject] || "#F2F2F4";
 export default function Week({
   t,
   date,
@@ -165,6 +176,16 @@ export default function Week({
     [cell, edit] = useState<any>(null),
     [, tick] = useState(0);
   const days = week.slice(0, 5).map((_, i) => add(monday(date), i));
+  const [picked, selectDay] = useState(
+    nextWeekView?.origin || resumeDay || today,
+  );
+  const selectedDay = days.includes(picked) ? picked : days[0];
+  React.useEffect(
+    () => () => {
+      if (!document.querySelector(".weekView")) resumeDay = undefined;
+    },
+    [],
+  );
   const items = catalog(t),
     index = new Map<string, any>(items.map((x) => [x.id, x])),
     get = (p) => p.quick || index.get(p.item);
@@ -194,6 +215,9 @@ export default function Week({
       }),
     ),
   );
+  const shownExceptions = exceptions.filter(
+    (v) => board || v.startsWith("週" + week[days.indexOf(selectedDay)] + " "),
+  );
   function commit(plans) {
     undoWeek = { t, before: t.plans, after: plans, register: t.register };
     t.plans = plans;
@@ -222,12 +246,14 @@ export default function Week({
   );
   const [full, setFull] = useState(nextWeekView?.full ?? false);
   function shiftWeek(offset: number) {
-    nextWeekView = { board, full };
+    resumeDay = undefined;
+    nextWeekView = { board, full, origin: board ? picked : undefined };
     navigate(add(date, offset));
     window.scrollTo(0, 0);
   }
   React.useLayoutEffect(() => {
     nextWeekView = undefined;
+    if (!document.querySelector(".overlay")) resumeDay = undefined;
   }, []);
   React.useEffect(() => {
     const sync = () => setFull(!!document.fullscreenElement);
@@ -285,6 +311,7 @@ export default function Week({
     });
     return { d, subject, cells, label: "週" + week[i] };
   });
+  const active = columns.find((c) => c.d === selectedDay)!;
   const controls = (
     <div className="weekRange">
       <button aria-label="上一週" onClick={() => shiftWeek(-7)}>
@@ -311,7 +338,10 @@ export default function Week({
             title="返回每週計畫"
             onClick={() => {
               if (full) void toggleFull();
-              setBoard(false);
+              if (!days.includes(picked)) {
+                nextWeekView = { board: false, full: false, origin: picked };
+                navigate(picked);
+              } else setBoard(false);
             }}
           >
             <ArrowLeft />
@@ -335,6 +365,7 @@ export default function Week({
               className="boardSwitch"
               aria-label="黑板模式"
               onClick={() => {
+                selectDay(selectedDay);
                 setBoard(true);
                 window.scrollTo(0, 0);
               }}
@@ -365,46 +396,97 @@ export default function Week({
               </div>
             </details>
           </div>
-          <div className="dayStack">
-            {columns.map(({ d, subject, cells, label }) => (
-              <article key={d} className="dayPlan">
-                <div className="dayHeading">
+          <div
+            className="leafBook"
+            style={{ "--leaf": paper(active.subject) } as React.CSSProperties}
+          >
+            <div className="leafIndex" role="group" aria-label="本週日期">
+              {columns.map(({ d, subject, label }) => (
+                <button
+                  key={d}
+                  aria-label={md(d) + " " + label + " " + (subject || "未分配")}
+                  aria-pressed={active.d === d}
+                  style={
+                    {
+                      "--tab": subjectMarks[subject]?.fill || "#D6D6DB",
+                    } as React.CSSProperties
+                  }
+                  onClick={() => selectDay(d)}
+                >
                   <time
                     dateTime={d}
                     aria-current={today === d ? "date" : undefined}
                   >
                     {md(d)}
                   </time>
-                  <small>{label}</small>
+                  <SubjectMark
+                    subject={subject}
+                    fallback={subject?.[0] || "–"}
+                  />
+                </button>
+              ))}
+            </div>
+            <article className="dayPlan" data-day={active.d}>
+              <div className="leafFade" key={active.d}>
+                <div className="dayHeading">
+                  <div className="leafDate">
+                    <time
+                      dateTime={active.d}
+                      aria-current={today === active.d ? "date" : undefined}
+                    >
+                      {active.d.replaceAll("-", "/")}
+                    </time>{" "}
+                    <small>星期{active.label[1]}</small>
+                  </div>
                   <div className="daySubject">
-                    <SubjectMark subject={subject} fallback={subject?.[0]} />
-                    {subject || "—"}
+                    <SubjectMark
+                      subject={active.subject}
+                      fallback={active.subject?.[0] || "–"}
+                    />
+                    {active.subject || "未分配"}
                   </div>
                   <details className="wkMenu">
-                    <summary aria-label={md(d) + " 當日操作"}>
+                    <summary aria-label={md(active.d) + " 當日操作"}>
                       <Ellipsis />
                     </summary>
-                    <div>{changeSubject(d, phase(t, grades[0], d))}</div>
+                    <div
+                      onClickCapture={() => {
+                        resumeDay = active.d;
+                      }}
+                    >
+                      {changeSubject(active.d, phase(t, grades[0], active.d))}
+                    </div>
                   </details>
                 </div>
-                {cells.map(({ g, info, content, empty }) => (
-                  <button
-                    key={g}
-                    className="gradeEntry"
-                    aria-label={g + " " + md(d)}
-                    onClick={() => edit({ g, d, info })}
-                  >
-                    <span aria-hidden="true" className="entryGrade">
-                      {g[0]}
-                    </span>
-                    <span className="entryLines">
-                      {content}
-                      {empty && <small>–</small>}
-                    </span>
-                  </button>
-                ))}
-              </article>
-            ))}
+                <div className="leafPage">
+                  {active.cells.every((c) => c.info.closed) && (
+                    <div className="leafRest">
+                      {active.cells[0].info.type ||
+                        active.cells[0].info.notes.join("、") ||
+                        "休假"}
+                    </div>
+                  )}
+                  {active.cells.map(({ g, info, content, empty }) =>
+                    info.closed && empty ? null : (
+                      <button
+                        key={g}
+                        className="gradeEntry"
+                        aria-label={g + " " + md(active.d)}
+                        onClick={() => edit({ g, d: active.d, info })}
+                      >
+                        <span aria-hidden="true" className="entryGrade">
+                          {g[0]}
+                        </span>
+                        <span className="entryLines">
+                          {content}
+                          {empty && <small>–</small>}
+                        </span>
+                      </button>
+                    ),
+                  )}
+                </div>
+              </div>
+            </article>
           </div>
         </>
       )}
@@ -445,9 +527,16 @@ export default function Week({
       <div className="wkFoot">
         {exceptions.length > 0 && (
           <div>
-            <strong>個別任務</strong>
+            <strong className={shownExceptions.length ? "" : "printOnly"}>
+              個別任務
+            </strong>
             {exceptions.map((v) => (
-              <div key={v}>{v}</div>
+              <div
+                key={v}
+                className={shownExceptions.includes(v) ? "" : "printOnly"}
+              >
+                {v}
+              </div>
             ))}
           </div>
         )}
@@ -455,7 +544,7 @@ export default function Week({
       </div>
       {cell && (
         <Editor
-          {...{ ...cell, t, today, commit, get, items, undo }}
+          {...{ ...cell, t, today, commit, get, items }}
           close={() => edit(null)}
         />
       )}
@@ -463,7 +552,29 @@ export default function Week({
   );
 }
 
-function Editor({ g, d, info, t, today, commit, get, items, undo, close }) {
+function Editor({
+  g,
+  d,
+  info,
+  t: original,
+  today,
+  commit: savePlans,
+  get,
+  items,
+  close,
+}) {
+  const [draft, setDraft] = useState<any[]>([original.plans]);
+  const t = { ...original, plans: draft[draft.length - 1] };
+  const commit = (plans) => setDraft((stack) => [...stack, plans]);
+  const undo = (
+    <button
+      aria-label="復原"
+      disabled={draft.length === 1}
+      onClick={() => setDraft(draft.slice(0, -1))}
+    >
+      <Undo2 />
+    </button>
+  );
   const [sub, setSub] = useState(info.sub || "彈性");
   const p = phase(t, g, d),
     live = t.plans.filter((a) => a.grade === g && a.date === d);
@@ -474,19 +585,32 @@ function Editor({ g, d, info, t, today, commit, get, items, undo, close }) {
       x.kind !== "排除" &&
       [phases[p], "跨階段"].includes(x.phase),
   );
-  const scope = applicable(t, g, sub, d, items);
-  const options = unique([...scope, ...pool.map((x) => x.ver), ...publishers]);
-  const [selected, choose] = useState([scope[0] || options[0]]),
+  const optionsFor = (v) =>
+    unique([
+      ...applicable(original, g, v, d, items),
+      ...original.plans
+        .filter((a) => a.grade === g && get(a)?.sub === v && a.date === d)
+        .map((a) => get(a)?.ver),
+    ]);
+  const options = optionsFor(sub);
+  const manualOptions = applicable(original, g, sub, d, items).length
+    ? options
+    : publishers;
+  const [selected, choose] = useState(() => optionsFor(sub)),
     [query, search] = useState(""),
-    [manual, number] = useState("");
-  const source =
-      selected.find((v) => pool.some((x) => x.ver === v)) || selected[0],
-    records = collect(t, today).rows;
-  const planIndex = new Map<string, any>(t.plans.map((a) => [a.id, a]));
+    [manual, number] = useState(""),
+    [manualVer, setVer] = useState("");
+  const records = React.useMemo(
+    () => collect(original, today).rows,
+    [original, today],
+  );
+  const planIndex = new Map<string, any>(original.plans.map((a) => [a.id, a]));
   const scheduled = (x) =>
     t.plans.filter((a) => a.p === p && assessmentId(a) === x.id);
   function history(x) {
-    const past = scheduled(x),
+    const past = original.plans.filter(
+        (a) => a.p === p && assessmentId(a) === x.id && a.date !== d,
+      ),
       ids = past.map((a) => a.id);
     const other =
       x.phase === "跨階段"
@@ -586,7 +710,7 @@ function Editor({ g, d, info, t, today, commit, get, items, undo, close }) {
   );
   const rank = (x) => Number(scores.get(x.id));
   const ordered = pool
-    .filter((x) => x.ver === source)
+    .filter((x) => selected.includes(x.ver))
     .sort(
       (a, b) =>
         rank(a) - rank(b) ||
@@ -598,23 +722,23 @@ function Editor({ g, d, info, t, today, commit, get, items, undo, close }) {
     : ["國語", "數學"].includes(sub)
       ? 1
       : 0;
-  const suggested = ordered
-    .filter((x) =>
-      selected.every((v) => {
-        const m = matches(x, v);
-        return m.length === 1 && rank(m[0]) < 2;
-      }),
-    )
-    .slice(
-      0,
-      Math.max(
-        0,
-        limit -
-          grouped(
-            live.filter((a) => get(a)?.ver === source && get(a)?.sub === sub),
-          ).length,
-      ),
-    );
+  const suggested = new Set(
+    selected.flatMap((v) =>
+      ordered
+        .filter((x) => x.ver === v && rank(x) < 2)
+        .slice(
+          0,
+          Math.max(
+            0,
+            limit -
+              grouped(
+                live.filter((a) => get(a)?.ver === v && get(a)?.sub === sub),
+              ).length,
+          ),
+        )
+        .map((x) => x.id),
+    ),
+  );
   function matches(x, v) {
     if (v === x.ver) return [x];
     return pool.filter(
@@ -625,10 +749,10 @@ function Editor({ g, d, info, t, today, commit, get, items, undo, close }) {
         String(x.num) === String(y.num),
     );
   }
-  function addRound(x) {
+  function addRound(x, versions = [x.ver]) {
     const next: any[] = [],
       warnings: string[] = [];
-    for (const v of selected) {
+    for (const v of versions) {
       const found = matches(x, v);
       if (found.length !== 1) {
         warnings.push(v + (found.length ? "有多筆對應" : "無對應項目"));
@@ -678,163 +802,254 @@ function Editor({ g, d, info, t, today, commit, get, items, undo, close }) {
   }
   return (
     <dialog
-      className="wkEdit"
+      className="wkEdit leafEdit"
       ref={(el) => {
         if (el && !el.open) el.showModal();
       }}
       onCancel={close}
     >
-      <div className="wkBar">
+      <div className="wkBar editTitle">
+        <SubjectMark subject={sub} fallback={sub[0]} />
         <strong>
-          {md(d)}　{g} · {phases[p]}
+          {g} · {md(d)} · {phases[p]} · {sub}
         </strong>
         {undo}
-        <button onClick={close} className="dark">
-          完成
-        </button>
       </div>
-      {grouped(live).map((group) => {
-        const a = group[0],
-          x = a.quick ? { ...a.quick, id: assessmentId(a) } : get(a),
-          locked = group.some((z) => z.done || tracked(t, z.id));
-        const update = (fn) =>
-          commit(t.plans.flatMap((z) => (group.includes(z) ? fn(z) : [z])));
-        return (
-          <div className="wkRow" key={a.id}>
-            <b>{x ? description(x) : a.custom || "原評量已移除"}</b>
-            <div className="wkBar">
-              {x?.kind === "一般" && (
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={canRedeem(a, x)}
-                    disabled={locked}
-                    onChange={() =>
-                      update((z) => [{ ...z, redeem: !canRedeem(a, x) }])
-                    }
+      <div className="pickBody">
+        {grouped(live).map((group) => {
+          const a = group[0],
+            x = a.quick ? { ...a.quick, id: assessmentId(a) } : get(a),
+            locked = group.some((z) => z.done || tracked(t, z.id));
+          const update = (fn) =>
+            commit(t.plans.flatMap((z) => (group.includes(z) ? fn(z) : [z])));
+          return (
+            <details className="wkRow" key={a.id}>
+              <summary>
+                {x ? description(x) : a.custom || "原評量已移除"}
+                {x && canRedeem(a, x) ? " ☆" : ""}
+                {group.some((a) => a.personal?.length) ? " · 個別任務" : ""}
+              </summary>
+              <div className="wkBar">
+                {x?.kind === "一般" && (
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={canRedeem(a, x)}
+                      disabled={locked}
+                      onChange={() =>
+                        update((z) => [{ ...z, redeem: !canRedeem(a, x) }])
+                      }
+                    />
+                    ☆ 開放兌換
+                  </label>
+                )}
+                {locked ? (
+                  <small>已有執行或登記紀錄</small>
+                ) : (
+                  <button onClick={() => update(() => [])}>取消安排</button>
+                )}
+              </div>
+              {x && (
+                <>
+                  <small>{history(x)}</small>
+                  <Personal
+                    {...{ group, t, x, d, g, items, get, commit, records }}
                   />
-                  ☆ 開放兌換
-                </label>
+                </>
               )}
-              {locked ? (
-                <small>已有執行或登記紀錄</small>
-              ) : (
-                <button onClick={() => update(() => [])}>取消安排</button>
-              )}
-            </div>
-            {x && (
-              <>
-                <small>{history(x)}</small>
-                <Personal
-                  {...{ group, t, x, d, g, items, get, commit, records }}
-                />
-              </>
-            )}
-          </div>
-        );
-      })}
-      {!info.open ? (
-        <p>{info.sub} · 暫停安排</p>
-      ) : (
-        <>
-          <div className="wkBar">
-            <select
-              aria-label="科目"
-              value={sub}
-              onChange={(e) => {
-                const v = e.target.value;
-                setSub(v);
-                choose([applicable(t, g, v, d, items)[0] || options[0]]);
-                search("");
-              }}
-            >
-              {unique([sub, ...subjects, "複習"]).map((v) => (
-                <option key={v}>{v}</option>
-              ))}
-            </select>
-            {options.map((v) => (
-              <label key={v}>
-                <input
-                  type="checkbox"
-                  checked={selected.includes(v)}
-                  onChange={() =>
+            </details>
+          );
+        })}
+        {!info.open ? (
+          <p>{info.sub} · 暫停安排</p>
+        ) : (
+          <>
+            <div className="pickVersions">
+              {options.map((v) => (
+                <button
+                  key={v}
+                  aria-pressed={selected.includes(v)}
+                  onClick={() =>
                     choose(
                       selected.includes(v)
                         ? selected.filter((b) => b !== v)
                         : [...selected, v],
                     )
                   }
-                />
-                {v}
-              </label>
-            ))}
-            <button onClick={() => choose(unique([...selected, ...options]))}>
-              全選
-            </button>
-          </div>
-          {source && (
-            <>
-              <input
-                placeholder="搜尋回數、單元"
-                value={query}
-                onChange={(e) => search(e.target.value)}
-              />
-              {!ordered.length && <p>{source} 尚無適用目錄</p>}
-              {ordered
-                .filter((x) => description(x).includes(query))
-                .map((x) => (
-                  <button
-                    className="wkPick"
-                    key={x.id}
-                    onClick={() => addRound(x)}
-                  >
-                    <b>
-                      {suggested.includes(x) ? "✦ 建議　" : ""}
-                      {description(x)}
-                    </b>
-                    <small>{history(x)}</small>
-                    {selected
-                      .filter((v) => v !== source)
-                      .map((v) => {
-                        const m = matches(x, v);
-                        return (
-                          <small key={v}>
-                            {m.length === 1
-                              ? description(m[0]) + " " + history(m[0])
-                              : v + (m.length ? " 有多筆對應" : " 無對應項目")}
-                          </small>
-                        );
-                      })}
-                  </button>
-                ))}
-              {!ordered.length && selected.length === 1 && (
-                <div className="wkBar">
-                  <input
-                    type="number"
-                    min="1"
-                    placeholder="手動輸入回數"
-                    value={manual}
-                    onChange={(e) => number(e.target.value)}
-                  />
-                  <button
-                    disabled={!Number.isInteger(+manual) || +manual < 1}
-                    onClick={() =>
-                      addRound({
-                        sub,
-                        ver: source,
-                        name: "第" + manual + "回",
-                        kind: "必寫",
-                      })
-                    }
-                  >
-                    加入必寫
-                  </button>
-                </div>
+                >
+                  {v}
+                </button>
+              ))}
+              {!!options.length && (
+                <button
+                  className="allVer"
+                  onClick={() =>
+                    choose(selected.length === options.length ? [] : options)
+                  }
+                >
+                  {selected.length === options.length ? "取消全選" : "全選"}
+                </button>
               )}
-            </>
-          )}
-        </>
-      )}
+            </div>
+            {!options.length ? (
+              <p>尚未設定適用版本，可手動新增評量。</p>
+            ) : !selected.length ? (
+              <p>請選擇出版社</p>
+            ) : (
+              <>
+                <input
+                  className="pickSearch"
+                  type="search"
+                  aria-label="搜尋回數、單元"
+                  placeholder="搜尋回數、單元"
+                  value={query}
+                  onChange={(e) => search(e.target.value)}
+                />
+              </>
+            )}
+            <details className="manualPick">
+              <summary>＋ 手動新增評量</summary>
+              <div className="wkBar">
+                <select
+                  aria-label="科目"
+                  value={sub}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setSub(v);
+                    choose(optionsFor(v));
+                    setVer("");
+                    search("");
+                    number("");
+                  }}
+                >
+                  {unique([sub, ...subjects, "複習"]).map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </select>
+                <select
+                  aria-label="手動出版社"
+                  value={manualOptions.includes(manualVer) ? manualVer : ""}
+                  onChange={(e) => setVer(e.target.value)}
+                >
+                  <option value="">選擇出版社</option>
+                  {manualOptions.map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </select>
+                <input
+                  type="number"
+                  min="1"
+                  placeholder="手動輸入回數"
+                  value={manual}
+                  onChange={(e) => number(e.target.value)}
+                />
+                <button
+                  disabled={
+                    !manualVer ||
+                    !manualOptions.includes(manualVer) ||
+                    !Number.isInteger(+manual) ||
+                    +manual < 1
+                  }
+                  onClick={() => {
+                    const found = pool.filter(
+                      (x) =>
+                        x.ver === manualVer &&
+                        String(x.num) === String(+manual),
+                    );
+                    if (found.length > 1)
+                      return alert("同回有多份評量，請從目錄選取。");
+                    addRound(
+                      found[0] || {
+                        sub,
+                        ver: manualVer,
+                        name: "第" + Number(manual) + "回",
+                        kind: "必寫",
+                      },
+                    );
+                  }}
+                >
+                  加入
+                </button>
+              </div>
+            </details>
+            {options
+              .filter((v) => selected.includes(v))
+              .map((v) => {
+                const list = ordered.filter(
+                  (x) => x.ver === v && description(x).includes(query.trim()),
+                );
+                return (
+                  <section className="pickGroup" key={v}>
+                    <h3>{v}</h3>
+                    {!list.length && (
+                      <small>{query ? "找不到相符評量" : "尚無適用目錄"}</small>
+                    )}
+                    {list.map((x) => {
+                      const taken = live.some((a) => assessmentId(a) === x.id);
+                      const others = selected
+                        .filter((w) => w !== v)
+                        .map((w) => ({ w, found: matches(x, w) }));
+                      const past = history(x);
+                      return (
+                        <div key={x.id} className="pickLine">
+                          <button
+                            className="wkPick"
+                            disabled={taken}
+                            aria-pressed={taken}
+                            onClick={() => addRound(x)}
+                          >
+                            <span>
+                              {suggested.has(x.id) && <em>建議</em>}第{num(x)}
+                              回　{x.unit} {x.name} {x.test}
+                            </span>
+                            <small>
+                              {x.kind}　{pages(x)}
+                              {taken ? "　已選" : ""}
+                            </small>
+                            {past && <small className="pastMark">{past}</small>}
+                          </button>
+                          {!!others.length && !taken && (
+                            <details className="sharedPick">
+                              <summary>共選</summary>
+                              {others.map(({ w, found }) => (
+                                <small key={w}>
+                                  {found.length === 1
+                                    ? description(found[0]) +
+                                      " " +
+                                      history(found[0])
+                                    : w +
+                                      (found.length
+                                        ? " 有多筆對應"
+                                        : " 無對應項目")}
+                                </small>
+                              ))}
+                              <button onClick={() => addRound(x, selected)}>
+                                一起選取
+                              </button>
+                            </details>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </section>
+                );
+              })}
+          </>
+        )}
+      </div>
+      <div className="pickActions">
+        <span>已選 {grouped(live).length} 回</span>
+        <button onClick={close}>取消</button>
+        <button
+          className="dark"
+          onClick={() => {
+            if (t.plans !== original.plans) savePlans(t.plans);
+            close();
+          }}
+        >
+          確認安排
+        </button>
+      </div>
     </dialog>
   );
 }

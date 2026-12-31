@@ -98,7 +98,7 @@ assert.match(await first.innerText(), /改名/);
 await click("每週");
 await a.locator('[aria-label="五年級 3/11"]').click();
 await a.locator(".wkPick").filter({ hasText: "改名" }).first().click();
-await click("完成");
+await click("確認安排");
 await open();
 async function storage(data) {
   return a.evaluate(
@@ -165,7 +165,7 @@ await a.reload();
 await click("每週");
 await a.locator('[aria-label="五年級 3/11"]').click();
 assert.match(await a.locator(".wkRow").first().innerText(), /更新成功/);
-await click("完成");
+await click("取消");
 await open();
 await first.locator("tbody tr").first().getByText("刪除").click();
 assert.match(dialogs.at(-1), /已保留原資料/);

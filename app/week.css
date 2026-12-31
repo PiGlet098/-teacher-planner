@@ -589,3 +589,380 @@ main.wrap:has(.wkBoard) {
     line-height: 1.45;
   }
 }
+/* Weekly binder */
+.weekView:not(.wkBoard) {
+  max-width: 940px;
+  margin-inline: auto;
+}
+.leafBook {
+  --rail: clamp(62px, 10vw, 96px);
+  display: grid;
+  grid-template-columns: var(--rail) minmax(0, 1fr);
+  margin-top: 16px;
+}
+.leafIndex {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  padding-block: 20px;
+}
+.leafIndex button {
+  width: 78%;
+  min-height: 58px;
+  padding: 5px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  border-radius: 17px 0 0 17px;
+  color: #45454a;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.leafBook .leafIndex button {
+  background: var(--tab);
+}
+.leafBook .leafIndex button[aria-pressed="true"] {
+  width: 100%;
+  background: var(--leaf);
+}
+.leafIndex .inkSubject {
+  --size: 22px;
+  font-size: 13px;
+}
+.leafBook .dayPlan {
+  display: flex;
+  background: var(--leaf);
+  padding: 0 clamp(10px, 1.6vw, 18px) clamp(10px, 1.6vw, 18px);
+  box-shadow: none;
+  border-radius: 20px 25px 25px 20px;
+}
+.leafFade {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+}
+.leafPage {
+  flex: 1;
+  background: white;
+  border-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  padding: 6px clamp(12px, 2.8vw, 34px);
+}
+.leafPage .gradeEntry {
+  flex: 1;
+  min-height: 58px;
+  grid-template-columns: clamp(30px, 6vw, 84px) 1fr;
+  line-height: 1.65;
+  font-size: 17px;
+}
+.leafPage .entryGrade {
+  align-self: center;
+  font-size: 16px;
+}
+.leafPage .entryLines {
+  min-width: 0;
+}
+.leafRest {
+  margin: auto;
+  text-align: center;
+  color: var(--muted);
+  font-size: 15px;
+}
+.leafBook .dayHeading {
+  min-height: 68px;
+  gap: 16px;
+  padding-left: 10px;
+}
+.leafDate {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.leafBook time,
+.leafBook .dayHeading time[aria-current] {
+  font-weight: 400;
+  background: none;
+  color: var(--ink);
+  font-size: inherit;
+  padding: 0;
+}
+#root .leafBook time[aria-current="date"] {
+  font-weight: 700;
+  color: #171717;
+}
+.leafBook .daySubject {
+  margin: 0;
+  white-space: nowrap;
+}
+.leafBook .dayHeading .wkMenu summary {
+  min-width: 32px;
+}
+.leafBook .dayHeading .wkMenu {
+  margin-left: auto;
+}
+.leafBook + .wkSheet + .wkFoot {
+  padding-left: var(--rail, 10%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .leafIndex button {
+    transition: width 0.16s ease-out;
+  }
+  .leafFade {
+    animation: leafIn 0.16s ease-out;
+  }
+  @keyframes leafIn {
+    from {
+      opacity: 0.45;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
+@media (min-width: 740px) {
+  .leafIndex button {
+    min-height: 68px;
+    gap: 3px;
+    font-size: 16px;
+  }
+  .leafIndex .inkSubject,
+  .leafBook .daySubject .inkSubject {
+    --size: 26px;
+  }
+  .leafBook .daySubject,
+  .leafDate {
+    font-size: 18px;
+  }
+}
+@media (max-width: 540px) {
+  .leafDate {
+    display: grid;
+    gap: 1px;
+    font-size: 14px;
+  }
+  .leafDate small {
+    font-size: 12px;
+  }
+  .leafBook .dayHeading {
+    gap: 8px;
+    padding-left: 4px;
+  }
+  .leafBook .daySubject {
+    gap: 5px;
+    font-size: 15px;
+  }
+  .leafBook .daySubject .inkSubject {
+    --size: 22px;
+  }
+  .leafPage .gradeEntry {
+    font-size: 16px;
+  }
+}
+@media (max-width: 355px) {
+  .leafBook {
+    --rail: 56px;
+  }
+  .leafDate {
+    font-size: 13px;
+  }
+  .leafBook .dayHeading {
+    gap: 4px;
+  }
+  .leafBook .daySubject {
+    font-size: 14px;
+  }
+}
+/* Draft picker */
+.wkEdit.leafEdit[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  width: min(640px, 95vw);
+  padding: 0;
+  max-height: 90dvh;
+}
+.leafEdit .editTitle,
+.leafEdit .pickActions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 18px;
+  margin: 0;
+}
+.leafEdit > .wkBar.editTitle:first-child {
+  padding: 12px 18px;
+  position: static;
+}
+.editTitle button {
+  margin-left: auto;
+}
+.editTitle strong {
+  font-size: 16px;
+}
+.pickBody {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 18px 8px;
+  min-height: 0;
+}
+.pickBody .wkRow {
+  padding: 10px 0;
+  overflow-wrap: anywhere;
+}
+.pickBody .wkRow .wkBar {
+  justify-content: space-between;
+}
+.pickBody .wkRow button,
+.pickVersions button,
+.sharedPick button {
+  font-size: 14px;
+  background: var(--soft);
+  padding: 8px 12px;
+  border-radius: 18px;
+}
+.pickVersions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-block: 13px;
+}
+.pickVersions button[aria-pressed="true"] {
+  background: var(--ink);
+  color: white;
+}
+.pickVersions .allVer {
+  background: none;
+  color: var(--muted);
+  margin-left: auto;
+  padding-inline: 4px;
+}
+.leafEdit .pickSearch {
+  width: 100%;
+  padding: 10px 14px;
+  font-size: 15px;
+}
+.manualPick summary {
+  padding: 12px 0;
+  color: var(--graphite);
+  list-style: none;
+}
+.manualPick input {
+  width: 9em;
+}
+.pickGroup h3 {
+  font-size: 15px;
+  margin: 8px 0 2px;
+}
+.pickLine {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  border-bottom: 1px solid var(--hairline);
+}
+.pickLine .wkPick {
+  padding: 11px 4px;
+  line-height: 1.6;
+  border: none;
+  overflow-wrap: anywhere;
+}
+.pickLine .wkPick[aria-pressed="true"] {
+  background: var(--mist);
+  opacity: 0.72;
+}
+.pickLine .wkPick em,
+.pickLine .pastMark {
+  display: inline-block;
+  background: var(--soft);
+  border-radius: 6px;
+  font-size: 12px;
+  padding: 2px 6px;
+  font-style: normal;
+  margin-right: 6px;
+}
+.pickLine small,
+.wkRow small {
+  font-size: 13px;
+}
+.sharedPick summary {
+  padding: 12px 4px;
+  color: var(--graphite);
+  list-style: none;
+}
+.sharedPick[open] {
+  grid-column: 1/-1;
+  background: var(--mist);
+  border-radius: 14px;
+  padding: 0 10px 8px;
+  overflow-wrap: anywhere;
+}
+.sharedPick[open] summary {
+  padding: 5px 0;
+}
+.sharedPick button {
+  margin-top: 6px;
+}
+.pickActions {
+  border-top: 1px solid var(--hairline);
+}
+.pickActions span {
+  margin-right: auto;
+  font-size: 14px;
+}
+@media (max-width: 420px) {
+  .pickBody {
+    padding-inline: 12px;
+  }
+  .leafEdit .editTitle strong {
+    font-size: 14px;
+  }
+  .leafEdit > .wkBar.editTitle:first-child,
+  .leafEdit .pickActions {
+    padding: 9px 12px;
+    gap: 4px;
+  }
+  .pickVersions button {
+    padding-inline: 10px;
+  }
+  .pickActions button {
+    padding: 9px;
+  }
+}
+@media print {
+  .leafBook {
+    display: none;
+  }
+  .weekView:not(.wkBoard) {
+    max-width: none;
+  }
+}
+.leafEdit details.wkRow {
+  padding: 0;
+  border-bottom: 1px solid var(--hairline);
+}
+.leafEdit .wkRow > summary {
+  font-size: 14px;
+  padding: 10px 0;
+  color: var(--graphite);
+  line-height: 1.6;
+}
+.leafEdit .wkRow[open] {
+  padding-bottom: 10px;
+}
+.leafEdit .wkRow[open] > summary {
+  padding-bottom: 2px;
+}
+.leafEdit .wkRow details select {
+  margin-block: 3px;
+}
+.leafEdit .wkRow details button {
+  margin: 4px 0;
+}
+@media screen {
+  .weekView .printOnly {
+    display: none;
+  }
+}
