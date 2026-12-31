@@ -1,9 +1,6 @@
 import React, { useState } from "react";
 import {
   CalendarDays,
-  BookMarked,
-  PenLine,
-  Moon,
   X,
   ChevronRight,
   Info,
@@ -23,7 +20,7 @@ import {
   setSubject,
 } from "./model";
 import "./semester.css";
-import { SubjectMark, subjectMarks } from "./SubjectMark";
+import { subjectMarks } from "./SubjectMark";
 
 function Dates({
   label,
@@ -89,17 +86,56 @@ function dateError(edit) {
   return "";
 }
 const displayWeek = [week[6], ...week.slice(0, 6)];
-function DayMark({ day }) {
-  if (day.closed || !day.sub) return null;
-  const Icon =
-    day.sub === "複習" ? BookMarked : day.sub === "考試" ? PenLine : null;
-  return Icon ? (
-    <b className="spEvent" aria-hidden="true">
-      <Icon strokeWidth={1.5} />
-    </b>
-  ) : (
-    <SubjectMark subject={day.sub} fallback={day.sub[0]} />
-  );
+function DateShape({ sub }: { sub: string }) {
+  if (!sub || sub === "休假") return null;
+  const shape = {
+    國語: <circle cx="20" cy="20" r="18" />,
+    社會: <rect x="3.5" y="3.5" width="33" height="33" rx="9" />,
+    數學: (
+      <path d="M15 2.7 Q20 0 25 2.7 L33.6 7.6 Q38 10 38 15 V25 Q38 30 33.6 32.4 L25 37.3 Q20 40 15 37.3 L6.4 32.4 Q2 30 2 25 V15 Q2 10 6.4 7.6Z" />
+    ),
+    自然: (
+      <path d="M20 1 C26 1 31 9 36 19 C44 35 37 37 20 37 C3 37 -4 35 4 19 C9 9 14 1 20 1Z" />
+    ),
+    彈性: (
+      <path d="M13 7 C14 -1 26 -1 27 7 C36 4 42 14 35 20 C42 26 36 36 27 33 C26 41 14 41 13 33 C4 36 -2 26 5 20 C-2 14 4 4 13 7Z" />
+    ),
+    閱讀: <rect x="1" y="6" width="38" height="28" rx="14" fill="#F2F2F4" />,
+    複習: (
+      <>
+        <circle cx="20" cy="20" r="18" />
+        <circle
+          cx="20"
+          cy="20"
+          r="15"
+          fill="none"
+          stroke="#aaaab1"
+          strokeWidth=".85"
+        />
+      </>
+    ),
+    考試: (
+      <circle
+        cx="20"
+        cy="20"
+        r="17.5"
+        fill="none"
+        stroke="#555559"
+        strokeWidth="1.25"
+      />
+    ),
+  }[sub];
+  return shape ? (
+    <svg
+      className="dateShape"
+      data-sub={sub}
+      aria-hidden="true"
+      viewBox="0 0 40 40"
+      fill={subjectMarks[sub]?.fill || "#E5E5EA"}
+    >
+      {shape}
+    </svg>
+  ) : null;
 }
 export function Semester({
   t,
@@ -335,15 +371,10 @@ export function Semester({
                       .filter(Boolean)
                       .join(" ")}
                   >
-                    <span>{bound ? md(d) : Number(d.slice(-2))}</span>
-                    <DayMark day={x} />
-                    {!x.closed && (
-                      <em aria-hidden="true">
-                        {!!x.exams.length && x.sub !== "考試" && <PenLine />}
-                        {!!x.breaks.length && <Moon />}
-                        {x.makeup && "補"}
-                      </em>
-                    )}
+                    <span data-length={bound ? md(d).length : undefined}>
+                      {bound ? md(d) : Number(d.slice(-2))}
+                    </span>
+                    {!x.closed && <DateShape sub={x.sub} />}
                   </button>
                 );
               })}
@@ -352,7 +383,7 @@ export function Semester({
           <div className="subjectLegend" role="group" aria-label="科目圖例">
             {Object.keys(subjectMarks).map((v) => (
               <span key={v}>
-                <SubjectMark subject={v} />
+                <DateShape sub={v} />
                 {v}
               </span>
             ))}
@@ -455,16 +486,20 @@ export function Semester({
               <>
                 <div className="spGuide">
                   <p>
-                    <BookMarked /> 考前複習
+                    <DateShape sub="閱讀" />
+                    閱讀・預習
                   </p>
                   <p>
-                    <PenLine /> 考試
+                    <DateShape sub="複習" />
+                    考前複習
                   </p>
                   <p>
-                    <Moon /> 部分學校放假
+                    <DateShape sub="考試" />
+                    考試
                   </p>
-                  <p>科目旁的小筆表示有學校考試。點日期可查看學校。</p>
-                  <p>淡灰日期為休假或週末，補為補課日。</p>
+                  <p>
+                    淡灰日期為休假或週末。點日期可查看各校考試、休假及補課資訊。
+                  </p>
                 </div>
               </>
             )}
@@ -479,7 +514,12 @@ export function Semester({
             {panel === "單日安排" && selected && (
               <>
                 <p>
-                  {[selected.type, selected.special, ...selected.notes]
+                  {[
+                    selected.sub,
+                    selected.type,
+                    selected.special,
+                    ...selected.notes,
+                  ]
                     .filter(Boolean)
                     .join(" · ") || "選擇當天科目"}
                 </p>

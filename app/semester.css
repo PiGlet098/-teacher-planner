@@ -434,46 +434,58 @@
 .sp .spSheet .spEmpty {
   grid-column: 1/-1;
 }
-#root .sp .spSheet {
-  --stamp-size: 27px;
-}
 #root .sp .spSheet .spCell {
-  --date-size: 14px;
-  grid-template-rows: 18px var(--stamp-size);
-  row-gap: 3px;
-  min-height: 57px;
-}
-.sp .spSheet .spEvent {
-  display: grid;
-  place-items: center;
-  width: var(--stamp-size);
-  height: var(--stamp-size);
-  background: #e5e5ea;
-  color: #45454a;
-  border-radius: 50%;
-  border: 0;
-}
-.sp .spEvent svg {
-  width: 60%;
-  height: 60%;
-  stroke-width: 1.5;
-}
-.sp .spSheet button.spCell em:not(:empty) {
-  display: flex;
-  align-items: center;
-  gap: 1px;
-  right: max(2px, calc(50% - 32px));
-  top: 5px;
-  bottom: auto;
+  --date-size: clamp(17px, 4.6vw, 18px);
+  grid-template: 1fr / minmax(0, 1fr);
+  min-height: clamp(48px, 13vw, 52px);
+  gap: 0;
   padding: 0;
-  background: none;
-  color: var(--graphite);
-  font-size: 10px;
 }
-.sp .spSheet .spCell em svg {
-  width: 11px;
-  height: 11px;
-  stroke-width: 1.5;
+#root .sp .spSheet .spCell > :is(span, .dateShape) {
+  grid-area: 1/1;
+  place-self: center;
+}
+#root .sp .spSheet .spCell .dateShape {
+  width: min(86%, 40px);
+  height: auto;
+  aspect-ratio: 1;
+}
+#root .sp .spSheet .spCell.spBoundary {
+  --date-size: clamp(13px, 3.7vw, 15px);
+}
+#root .sp .spSheet .spBoundary > span[data-length="4"] {
+  --date-size: clamp(12px, 3.5vw, 14px);
+}
+#root .sp .spSheet .spBoundary > span[data-length="5"] {
+  --date-size: 12px;
+  transform: scaleX(0.88);
+}
+#root .sp .spSheet .spBoundary[data-sub="自然"] > span[data-length="5"] {
+  transform: scaleX(0.74);
+}
+#root .sp .spSheet .spCell > span {
+  z-index: 1;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+#root .sp .spSheet .spBoundary > span {
+  letter-spacing: -0.04em;
+  font-variant-numeric: proportional-nums;
+}
+#root .sp .spSheet .subjectLegend {
+  font-size: clamp(14px, 3.8vw, 16px);
+  row-gap: 4px;
+}
+#root .sp .subjectLegend .dateShape,
+.spGuide .dateShape {
+  width: 21px;
+  height: 21px;
+}
+@media (max-width: 365px) {
+  #root .sp .subjectLegend .dateShape {
+    width: 17px;
+    height: 17px;
+  }
 }
 .spGuide p {
   display: flex;
@@ -491,22 +503,6 @@
     padding-inline: 3px;
     margin-inline: calc(7px - 3.5vw);
   }
-  #root .sp .spSheet {
-    --stamp-size: clamp(25px, 7.3vw, 30px);
-  }
-  #root .sp .spSheet .spCell {
-    min-height: 62px;
-    --date-size: clamp(13px, 3.7vw, 15px);
-  }
-  .sp .spSheet button.spCell em:not(:empty) {
-    top: auto;
-    bottom: 0;
-    right: 0;
-  }
-  .sp .spSheet .spCell em svg {
-    width: 10px;
-    height: 10px;
-  }
 }
 #root .sp .spSheet .spCell > span {
   color: var(--graphite);
@@ -520,7 +516,7 @@
   color: #b5b5ba;
 }
 #root .sp .spSheet .spCell[aria-current="date"] > span {
-  font-size: calc(var(--date-size) * 1.15);
+  font-size: var(--date-size);
   font-weight: 700;
   color: #171717;
   line-height: 15px;

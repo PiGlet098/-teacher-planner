@@ -49,6 +49,23 @@ for (const [width, height] of [
   [320, 710],
 ]) {
   await a.setViewportSize({ width, height });
+  assert(
+    await a.locator(".spCell").evaluateAll((cells) =>
+      cells.every((cell) => {
+        const rect = cell.getBoundingClientRect(),
+          text = cell.querySelector("span").getBoundingClientRect();
+        const shape = cell.querySelector(".dateShape")?.getBoundingClientRect();
+        return (
+          rect.height >= 44 &&
+          Math.abs(rect.left + rect.right - text.left - text.right) < 1 &&
+          Math.abs(rect.top + rect.bottom - text.top - text.bottom) < 1 &&
+          (!shape ||
+            (shape.width > text.width &&
+              Math.abs(shape.top + shape.bottom - text.top - text.bottom) < 1))
+        );
+      }),
+    ),
+  );
   await a.screenshot({
     path: "/tmp/semester" + width + ".png",
     fullPage: true,
@@ -68,20 +85,23 @@ assert.equal(
   "rgb(181, 181, 186)",
 );
 assert.equal(
-  await cell("2027-04-12").locator(".lucide-book-marked").count(),
+  await cell("2027-04-12").locator(".dateShape[data-sub=複習]").count(),
   1,
 );
-assert.equal(await cell("2027-04-14").locator(".subjectMark").count(), 1);
-assert.equal(
-  await cell("2027-04-14").locator("em .lucide-pen-line").count(),
-  1,
-);
+assert.equal(await cell("2027-04-14").locator(".dateShape").count(), 1);
+assert.equal(await cell("2027-04-14").locator("em").count(), 0);
+await cell("2027-04-14").click();
+assert.match(await a.locator(".sp form").innerText(), /關埔國小/);
+await click("關閉");
 await click("學期計畫設定");
 await click("各校考試日期");
 for (const i of [1, 3])
   await a.locator(".spExam").nth(i).getByLabel("期中考開始").fill("2027-04-14");
 await click("套用");
-assert.equal(await cell("2027-04-14").locator("b .lucide-pen-line").count(), 1);
+assert.equal(
+  await cell("2027-04-14").locator(".dateShape[data-sub=考試]").count(),
+  1,
+);
 await click("學期計畫設定");
 await click("各校考試日期");
 for (const i of [1, 3])
@@ -94,29 +114,29 @@ await click("每週預設科目");
 await a.getByLabel("星期四", { exact: true }).selectOption("國語");
 await click("套用");
 assert.equal(
-  await cell("2027-03-11").locator("b").getAttribute("data-sub"),
+  await cell("2027-03-11").locator(".dateShape").getAttribute("data-sub"),
   "數學",
 );
 assert.equal(
-  await cell("2027-03-18").locator("b").getAttribute("data-sub"),
+  await cell("2027-03-18").locator(".dateShape").getAttribute("data-sub"),
   "國語",
 );
 await cell("2027-03-18").click();
 await click("清除");
-assert.equal(await cell("2027-03-18").locator("b").count(), 0);
+assert.equal(await cell("2027-03-18").locator(".dateShape").count(), 0);
 await cell("2027-03-13").click();
 await a.locator("form").getByText("放假與補課").click();
 await a.getByLabel("全班日程").selectOption("補課日");
 await click("套用");
 assert.equal(
-  await cell("2027-03-13").locator("b").getAttribute("data-sub"),
+  await cell("2027-03-13").locator(".dateShape").getAttribute("data-sub"),
   "彈性",
 );
 await cell("2027-03-10").click();
 await a.locator("form").getByText("放假與補課").click();
 await a.getByLabel("全班日程").selectOption("國定假日");
 await click("套用");
-assert.equal(await cell("2027-03-10").locator("b").count(), 0);
+assert.equal(await cell("2027-03-10").locator(".dateShape").count(), 0);
 await click("期末");
 assert.equal(
   await a.locator(".spCell").first().getAttribute("data-date"),
@@ -151,7 +171,7 @@ await a.waitForTimeout(300);
 await a.reload();
 await board();
 assert.equal(
-  await cell("2027-03-11").locator("b").getAttribute("data-sub"),
+  await cell("2027-03-11").locator(".dateShape").getAttribute("data-sub"),
   "數學",
 );
 await click("每週");
@@ -161,7 +181,7 @@ await a.locator(".dayHeading .changeDay").first().click();
 await a.locator(".subjectGrid button").first().click();
 await click("學期");
 assert.equal(
-  await cell("2027-03-11").locator("b").getAttribute("data-sub"),
+  await cell("2027-03-11").locator(".dateShape").getAttribute("data-sub"),
   "國語",
 );
 await cell("2027-03-10").click();
@@ -170,10 +190,13 @@ await a.getByLabel("全班日程").selectOption("");
 await a.locator("form").getByLabel("關埔國小").check();
 await click("套用");
 assert.equal(
-  await cell("2027-03-10").locator("b").getAttribute("data-sub"),
+  await cell("2027-03-10").locator(".dateShape").getAttribute("data-sub"),
   "數學",
 );
-assert.equal(await cell("2027-03-10").locator("em .lucide-moon").count(), 1);
+assert.equal(await cell("2027-03-10").locator("em").count(), 0);
+await cell("2027-03-10").click();
+assert.match(await a.locator(".sp form").innerText(), /關埔國小/);
+await click("關閉");
 await a.setViewportSize({ width: 320, height: 710 });
 await click("學期計畫設定");
 await click("各校考試日期");
@@ -197,9 +220,9 @@ await a.locator("input[type=file]").last().setInputFiles(path);
 await a.locator(".todayDesk").waitFor();
 await board();
 assert.equal(
-  await cell("2027-03-11").locator("b").getAttribute("data-sub"),
+  await cell("2027-03-11").locator(".dateShape").getAttribute("data-sub"),
   "國語",
 );
-assert.equal(await cell("2027-03-10").locator("em .lucide-moon").count(), 1);
+assert.equal(await cell("2027-03-10").locator("em").count(), 0);
 await browser.close();
 console.log("Semester passed");
