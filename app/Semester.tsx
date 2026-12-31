@@ -1,6 +1,9 @@
 import React, { useState } from "react";
 import {
   CalendarDays,
+  BookMarked,
+  PenLine,
+  Moon,
   X,
   ChevronRight,
   Info,
@@ -12,7 +15,6 @@ import {
   md,
   wd,
   week,
-  range,
   grades,
   phases,
   planSubjects,
@@ -22,8 +24,6 @@ import {
 } from "./model";
 import "./semester.css";
 import { SubjectMark, subjectMarks } from "./SubjectMark";
-
-import { monthName } from "./widgets";
 
 function Dates({
   label,
@@ -88,7 +88,19 @@ function dateError(edit) {
     return "兩個特殊週的日期不可重疊。";
   return "";
 }
-const short = (v) => (v === "複習" ? "複" : v?.[0] || "");
+const displayWeek = [week[6], ...week.slice(0, 6)];
+function DayMark({ day }) {
+  if (day.closed || !day.sub) return null;
+  const Icon =
+    day.sub === "複習" ? BookMarked : day.sub === "考試" ? PenLine : null;
+  return Icon ? (
+    <b className="spEvent" aria-hidden="true">
+      <Icon strokeWidth={1.5} />
+    </b>
+  ) : (
+    <SubjectMark subject={day.sub} fallback={day.sub[0]} />
+  );
+}
 export function Semester({
   t,
   p,
@@ -116,9 +128,13 @@ export function Semester({
     show(name);
   };
   const selected = plan.days.find((x) => x.d === day);
-  const rows = plan.days.length
-    ? range(monday(plan.from), plan.to).filter((d) => wd(d) === 0)
-    : [];
+  // Rotate only the displayed dates. Scheduling and week calculations stay Monday-based.
+  const offset = plan.days.length ? (wd(plan.from) + 1) % 7 : 0;
+  const rows = Array.from(
+    { length: Math.ceil((offset + plan.days.length) / 7) },
+    (_, i) =>
+      Array.from({ length: 7 }, (_, n) => plan.days[i * 7 + n - offset]),
+  );
   const change = (k) => (value) => set({ ...edit, [k]: value });
   const cycle = () =>
     open("週期與特殊週", {
@@ -267,8 +283,7 @@ export function Semester({
           style={{ "--weeks": Math.max(1, rows.length) } as React.CSSProperties}
         >
           <div className="spLine spHeader">
-            <span>週次</span>
-            {week.map((v) => (
+            {displayWeek.map((v) => (
               <span key={v}>{v}</span>
             ))}
           </div>
@@ -281,92 +296,60 @@ export function Semester({
               <button onClick={exams}>設定各校考試</button>
             </div>
           )}
-          {rows.map((m, i) => {
-            const cells = Array.from({ length: 7 }, (_, n) =>
-              plan.days.find((x) => x.d === add(m, n)),
-            );
-            const labels = [
-              ...new Set(
-                cells
-                  .filter((x) => x?.open && x.special)
-                  .map((x) => x!.special),
-              ),
-            ];
-            return (
-              <React.Fragment key={m}>
-                {cells.map((x, n) =>
-                  x && (x.d === plan.from || x.d.endsWith("-01")) ? (
-                    <h3
-                      className="spMonth"
-                      key={x.d}
-                      style={{ gridColumn: n + 2 }}
-                    >
-                      <span>{monthName(x.d)}</span>
-                    </h3>
-                  ) : null,
-                )}
-                <div className="spLine">
-                  <div className="spNo">
-                    <b>{String(i + 1).padStart(2, "0")}</b>
-                    {labels.map((v) => (
-                      <small title={v} aria-label={v} key={v}>
-                        {v === "閱讀・預習週" ? "預" : "複"}
-                      </small>
-                    ))}
-                  </div>
-                  {cells.map((x, n) => {
-                    if (!x) return <span key={n} className="spOutside" />;
-                    const d = x.d,
-                      bound = d === plan.from || d.endsWith("-01");
-                    const tip = [
-                      d,
-                      x.sub || "未分配",
-                      x.type,
-                      ...x.notes,
-                      x.special,
+          {rows.map((cells, i) => (
+            <div className="spLine" key={i}>
+              {cells.map((x, n) => {
+                if (!x) return <span key={n} className="spOutside" />;
+                const d = x.d,
+                  bound = d === plan.from || d.endsWith("-01");
+                const tip = [
+                  d,
+                  x.sub || "未分配",
+                  x.type,
+                  ...x.notes,
+                  x.special,
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
+                return (
+                  <button
+                    key={n}
+                    type="button"
+                    data-date={d}
+                    aria-current={d === today ? "date" : undefined}
+                    data-sub={x.sub}
+                    data-special={x.special}
+                    title={tip}
+                    aria-label={tip}
+                    onClick={() => dayEdit(d)}
+                    className={[
+                      "spCell",
+                      x.special && "spSpecial",
+                      !x.open && "spOff",
+                      (x.closed ||
+                        (x.weekend && !x.open && x.sub !== "考試")) &&
+                        "spRest",
+                      bound && "spBoundary",
+                      d === today && "spNow",
+                      !x.closed && x.manual != null && "spHand",
                     ]
                       .filter(Boolean)
-                      .join(" · ");
-                    return (
-                      <button
-                        key={n}
-                        type="button"
-                        data-date={d}
-                        aria-current={d === today ? "date" : undefined}
-                        data-sub={x.sub}
-                        data-special={x.special}
-                        title={tip}
-                        aria-label={tip}
-                        onClick={() => dayEdit(d)}
-                        className={[
-                          "spCell",
-                          x.special && "spSpecial",
-                          !x.open && "spOff",
-                          bound && "spBoundary",
-                          d === today && "spNow",
-                          x.manual != null && "spHand",
-                        ]
-                          .filter(Boolean)
-                          .join(" ")}
-                      >
-                        <span>{bound ? md(d) : Number(d.slice(-2))}</span>
-                        <SubjectMark subject={x.sub} fallback={short(x.sub)} />
-                        <em>
-                          {x.exams.length && x.sub !== "考試"
-                            ? "考"
-                            : x.makeup
-                              ? "補"
-                              : x.breaks.length && !x.closed
-                                ? "休"
-                                : ""}
-                        </em>
-                      </button>
-                    );
-                  })}
-                </div>
-              </React.Fragment>
-            );
-          })}
+                      .join(" ")}
+                  >
+                    <span>{bound ? md(d) : Number(d.slice(-2))}</span>
+                    <DayMark day={x} />
+                    {!x.closed && (
+                      <em aria-hidden="true">
+                        {!!x.exams.length && x.sub !== "考試" && <PenLine />}
+                        {!!x.breaks.length && <Moon />}
+                        {x.makeup && "補"}
+                      </em>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
           <div className="subjectLegend" role="group" aria-label="科目圖例">
             {Object.keys(subjectMarks).map((v) => (
               <span key={v}>
@@ -466,9 +449,19 @@ export function Semester({
             )}
             {panel === "行事曆標記" && (
               <>
-                <p>小字「考、休」代表個別學校考試或休假。</p>
-                <p>補　補課日　　•　手動安排</p>
-                <p>預　閱讀・預習週　　複　考前複習週</p>
+                <div className="spGuide">
+                  <p>
+                    <BookMarked /> 考前複習
+                  </p>
+                  <p>
+                    <PenLine /> 考試
+                  </p>
+                  <p>
+                    <Moon /> 部分學校放假
+                  </p>
+                  <p>科目旁的小筆表示有學校考試。點日期可查看學校。</p>
+                  <p>淡灰日期為休假或週末，補為補課日，圓點為手動安排。</p>
+                </div>
               </>
             )}
             {panel === "天數計算" && (

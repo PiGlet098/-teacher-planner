@@ -60,6 +60,33 @@ for (const [width, height] of [
 }
 await a.setViewportSize({ width: 1024, height: 768 });
 assert.equal(await a.locator(".spCell").count(), 64);
+assert.equal(await cell("2027-03-01").locator("span").innerText(), "3/1");
+assert.equal(
+  await cell("2027-03-01")
+    .locator("span")
+    .evaluate((e) => getComputedStyle(e).color),
+  "rgb(181, 181, 186)",
+);
+assert.equal(
+  await cell("2027-04-12").locator(".lucide-book-marked").count(),
+  1,
+);
+assert.equal(await cell("2027-04-14").locator(".subjectMark").count(), 1);
+assert.equal(
+  await cell("2027-04-14").locator("em .lucide-pen-line").count(),
+  1,
+);
+await click("學期計畫設定");
+await click("各校考試日期");
+for (const i of [1, 3])
+  await a.locator(".spExam").nth(i).getByLabel("期中考開始").fill("2027-04-14");
+await click("套用");
+assert.equal(await cell("2027-04-14").locator("b .lucide-pen-line").count(), 1);
+await click("學期計畫設定");
+await click("各校考試日期");
+for (const i of [1, 3])
+  await a.locator(".spExam").nth(i).getByLabel("期中考開始").fill("");
+await click("套用");
 await cell("2027-03-11").click();
 await click("數學");
 await click("學期計畫設定");
@@ -76,7 +103,7 @@ assert.equal(
 );
 await cell("2027-03-18").click();
 await click("清除");
-assert.equal(await cell("2027-03-18").locator("b").innerText(), "");
+assert.equal(await cell("2027-03-18").locator("b").count(), 0);
 await cell("2027-03-13").click();
 await a.locator("form").getByText("放假與補課").click();
 await a.getByLabel("全班日程").selectOption("補課日");
@@ -89,7 +116,7 @@ await cell("2027-03-10").click();
 await a.locator("form").getByText("放假與補課").click();
 await a.getByLabel("全班日程").selectOption("國定假日");
 await click("套用");
-assert.equal(await cell("2027-03-10").locator("b").innerText(), "休");
+assert.equal(await cell("2027-03-10").locator("b").count(), 0);
 await click("期末");
 assert.equal(
   await a.locator(".spCell").first().getAttribute("data-date"),
@@ -146,7 +173,7 @@ assert.equal(
   await cell("2027-03-10").locator("b").getAttribute("data-sub"),
   "數學",
 );
-assert.equal(await cell("2027-03-10").locator("em").innerText(), "休");
+assert.equal(await cell("2027-03-10").locator("em .lucide-moon").count(), 1);
 await a.setViewportSize({ width: 320, height: 710 });
 await click("學期計畫設定");
 await click("各校考試日期");
@@ -173,6 +200,6 @@ assert.equal(
   await cell("2027-03-11").locator("b").getAttribute("data-sub"),
   "國語",
 );
-assert.equal(await cell("2027-03-10").locator("em").innerText(), "休");
+assert.equal(await cell("2027-03-10").locator("em .lucide-moon").count(), 1);
 await browser.close();
 console.log("Semester passed");

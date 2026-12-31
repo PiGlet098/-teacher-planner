@@ -18,16 +18,44 @@ for (const name of ["登記", "每週", "進度", "目錄", "學期"]) {
     if (name === "學期") {
       assert.equal(await a.locator(".planNav").count(), 0);
       assert.equal(await a.locator(".spSheet").count(), 1);
-      const weeks = await a.evaluate(
-        () =>
-          [...document.querySelectorAll(".spLine:not(.spHeader)")].filter(
-            (el) =>
-              el.getBoundingClientRect().bottom <=
-              document.querySelector("nav").getBoundingClientRect().top,
-          ).length,
+      const days = await a
+        .locator(".spCell")
+        .evaluateAll((cells) =>
+          cells.map((el) => el.getAttribute("data-date")),
+        );
+      assert.equal(days.length, 64);
+      assert.equal(
+        await a.locator(".spHeader").textContent(),
+        "日一二三四五六",
       );
-      console.log(name, width, weeks);
-      assert.ok(weeks >= { 1024: 9, 768: 10, 375: 8, 320: 7, 1366: 9 }[width]);
+      assert.equal(await a.locator(".spNo,.spMonth").count(), 0);
+      assert(
+        await a.locator(".spLine").evaluateAll((rows) =>
+          rows.every((r) => {
+            const cols = [...r.children];
+            const widths = cols.map((c) => c.getBoundingClientRect().width);
+            return (
+              cols.length === 7 &&
+              Math.max(...widths) - Math.min(...widths) < 1 &&
+              cols.every(
+                (c, i) =>
+                  !c.dataset.date || new Date(c.dataset.date).getUTCDay() === i,
+              )
+            );
+          }),
+        ),
+      );
+      await a.evaluate(() => scrollTo(0, document.body.scrollHeight));
+      assert(
+        await a.evaluate(
+          () =>
+            document.querySelector(".spDistribution").getBoundingClientRect()
+              .bottom <=
+            document.querySelector(".mainDock").getBoundingClientRect().top,
+        ),
+      );
+      await a.evaluate(() => scrollTo(0, 0));
+      console.log(width, days.length);
     }
     if (width === 1024 || width === 375 || name === "學期")
       await a.screenshot({ path: "/tmp/" + run + name + width + ".png" });
