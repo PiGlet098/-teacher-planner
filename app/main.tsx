@@ -1,4 +1,5 @@
 /// <reference path="./css.d.ts" />
+import RegisterSheet from "./RegisterSheet";
 import CatalogSummary from "./CatalogSummary";
 import {
   catalogKinds,
@@ -130,6 +131,7 @@ let ti = 0,
   sequence = 0,
   writes = Promise.resolve();
 const collapsed = new Set<string>();
+let deskView = false;
 let weekOffset = 0;
 function locateToday() {
   weekOffset = 0;
@@ -699,6 +701,7 @@ function App() {
     reset();
   }
   function go(i, view = 0) {
+    deskView = false;
     if (i === 5 || i === 7) {
       locateToday();
       work.mode = -1;
@@ -4275,6 +4278,18 @@ function App() {
           <>
             <div className="toolbar">
               <h1>評量登記</h1>
+              {page === 7 && (
+                <button
+                  className="outline"
+                  onClick={() => {
+                    deskView = !deskView;
+                    work.mode = -1;
+                    render();
+                  }}
+                >
+                  {deskView ? "返回表格" : "清點批改"}
+                </button>
+              )}
               {page === 6 ? (
                 <button className="outline" onClick={() => go(7)}>
                   返回登記
@@ -4285,24 +4300,48 @@ function App() {
                 </button>
               )}
             </div>
-            <Desk
-              db={db}
-              t={t}
-              today={today}
-              history={page === 6}
-              save={save}
-              open={open}
-              redraw={render}
-              fast={() => fast(today, g)}
-              plan={() => go(1)}
-              board={() => {
-                everyone = true;
-                wGrade = "全部年級";
-                wSub = "全部科目";
-                wVer = "全部版本";
-                open("黑板", { date: today });
-              }}
-            />
+            {page === 7 && !deskView ? (
+              <RegisterSheet
+                db={db}
+                t={t}
+                today={today}
+                phase={p}
+                setPhase={changePhase}
+                open={open}
+                library={() => go(2)}
+                persist={() => persist(false)}
+                termControl={select(
+                  t.name,
+                  db.terms.map((a) => a.name),
+                  (v) => {
+                    ti = db.terms.findIndex((a) => a.name === v);
+                    si = 0;
+                    p = cycleAt(db.terms[ti], g, today);
+                    reset();
+                  },
+                  <CalendarRange />,
+                )}
+              />
+            ) : (
+              <Desk
+                db={db}
+                t={t}
+                today={today}
+                history={page === 6}
+                save={save}
+                open={open}
+                redraw={render}
+                fast={() => fast(today, g)}
+                plan={() => go(1)}
+                board={() => {
+                  everyone = true;
+                  wGrade = "全部年級";
+                  wSub = "全部科目";
+                  wVer = "全部版本";
+                  open("黑板", { date: today });
+                }}
+              />
+            )}
           </>
         ) : (
           <>

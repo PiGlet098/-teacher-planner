@@ -47,6 +47,8 @@ export function snapshot(x) {
   return { book, title, sub, ver, num, name, from, to, kind, answer, test };
 }
 // No fabricated individual completions from the legacy class-level done flag.
+export const sheetId = (cycle, person, item) =>
+  "sheet:" + JSON.stringify([cycle, person, item]);
 export function collect(t, day) {
   const items = new Map<string, any>(catalog(t).map((x) => [x.id, x]));
   const current = t.plans
@@ -88,13 +90,23 @@ export function collect(t, day) {
       )
         continue;
       const id = p.id + ":" + person.id;
-      if (entries.has(id)) continue;
+      const prior = entries.get(sheetId(p.p, person.id, assessmentId(p)));
+      if (entries.has(id) || prior?.plan === p.id) continue;
       const ver = studentVersion(person, sc, y.sub);
       if (!ver && versions.get(k)!.size > 1) {
         if (p.date === day) unresolved.add(person.code);
         continue;
       }
       if (ver && ver !== y.ver) continue;
+      // Reuse a mark entered from the catalog before a common plan existed.
+      if (
+        prior &&
+        !prior.plan &&
+        !p.personal?.some((e) => e.person === person.id && e.mode !== "extra")
+      ) {
+        entries.set(prior.id, { ...prior, plan: p.id, date: p.date });
+        continue;
+      }
       entries.set(id, {
         id,
         term: t.id,
