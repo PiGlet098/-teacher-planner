@@ -34,7 +34,7 @@ for (const [width, height] of [
     await a.waitForTimeout(100);
     assert.equal((await dock.boundingBox()).y, y);
     const end = await a
-      .locator(".bottom")
+      .locator("main")
       .evaluate((el) => el.getBoundingClientRect().bottom);
     console.log(width, title, end, y);
     assert(end <= y + 1);

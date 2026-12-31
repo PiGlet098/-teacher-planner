@@ -47,14 +47,14 @@ await click("取消");
 await click("學期計畫設定");
 await click("週期與特殊週");
 await click("恢復自動設定");
-assert.equal(await a.locator(".spSummary strong").nth(1).innerText(), "5");
+assert.equal(await a.locator(".spSummary strong").nth(2).innerText(), "5");
 let stats = () =>
-  a.locator(".spFigures strong,.spSummary strong").allInnerTexts();
+  a.locator(".dayDots>div>span:last-child,.spSummary strong").allInnerTexts();
 let before = await stats();
 await a.locator('[data-date="2027-03-12"]').click();
 await click("清除");
 let after = await stats();
 assert.equal(+before[4] - 1, +after[4]);
-assert.equal(+before[7] + 1, +after[7]);
+assert.equal(+before[8] + 1, +after[8]);
 console.log("passed", before, after);
 await browser.close();

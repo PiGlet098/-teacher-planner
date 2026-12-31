@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Undo2,
+  Info,
   Maximize2,
   Minimize2,
   Ellipsis,
@@ -154,15 +155,224 @@ let undoWeek: any;
 let nextWeekView:
   { board: boolean; full: boolean; origin?: string } | undefined;
 let resumeDay: string | undefined;
-const paper = (subject: string) =>
-  ({
-    國語: "#F0DCE5",
-    社會: "#E5DDEE",
-    數學: "#DCE8DC",
-    自然: "#D6E2EF",
-    彈性: "#F2F2F4",
-    休假: "#E5E5EA",
-  })[subject] || "#F2F2F4";
+import { parseLine, fits } from "./quick";
+function Quick({ t, active, items, today, commit, edit, get }) {
+  const [text, input] = useState(""),
+    [preview, set] = useState<any>(null);
+  const d = active.d,
+    sub = active.subject;
+  function prepare(e) {
+    e.preventDefault();
+    const q = parseLine(text);
+    if (!q)
+      return set({
+        error:
+          "請輸入課次與回次，例如「三四 L11 第一回」或「六年級 U4 總複習」。",
+      });
+    const records = collect(t, today).rows;
+    const rows: any[] = [];
+    for (const { g, info } of active.cells) {
+      if (!q.grades.includes(g)) continue;
+      const p = phase(t, g, d),
+        people = audience(t, g, sub, d);
+      if (
+        q.grades.length === grades.length &&
+        !people.length &&
+        active.cells.some((c) => audience(t, c.g, sub, d).length)
+      )
+        continue;
+      const warn = (message) => rows.push({ g, info, message });
+      if (info.closed || info.sub !== sub) {
+        warn("停排或當日科目不同");
+        continue;
+      }
+      const versions = unique(people.map((a) => a.ver)).filter(
+        (v) => !q.ver || q.ver === v,
+      );
+      if (people.some((a) => !a.ver)) warn("有學生未指定版本，請先確認");
+      if (!versions.length) {
+        if (!people.length || people.every((a) => a.ver))
+          warn("沒有適用的學生版本");
+        continue;
+      }
+      for (const v of versions) {
+        const students = people.filter((a) => a.ver === v);
+        const schools = t.schools.filter(
+          (sc) =>
+            students.some((a) => a.school === sc.id) &&
+            !info.breaks.includes(sc.name) &&
+            !info.exams.includes(sc.name),
+        );
+        if (!schools.length) {
+          warn(v + " 當日停排");
+          continue;
+        }
+        const found = items.filter(
+          (x) =>
+            x.grade === g &&
+            x.ver === v &&
+            x.sub === sub &&
+            x.kind !== "排除" &&
+            [phases[p], "跨階段"].includes(x.phase) &&
+            fits(x, q),
+        );
+        if (found.length !== 1) {
+          warn(v + (found.length ? " 有多筆符合" : " 查無對應目錄"));
+          continue;
+        }
+        const x = found[0],
+          past = t.plans.filter(
+            (a) =>
+              a.grade === g &&
+              (assessmentId(a) === x.id ||
+                (a.quick?.ver === v &&
+                  a.quick?.sub === sub &&
+                  num(a.quick) === num(x))),
+          );
+        const targets = schools.filter(
+          (sc) => !past.some((a) => a.date === d && a.school === sc.id),
+        );
+        const done = unique(
+          records
+            .filter(
+              (r) =>
+                students.some((a) => a.id === r.person) &&
+                r.state === 4 &&
+                (r.cycle ?? t.plans.find((a) => a.id === r.plan)?.p) === p &&
+                (r.adjustedItem
+                  ? r.adjustedItem === x.id
+                  : r.assessment === x.id ||
+                    past.some(
+                      (a) => a.id === r.plan && assessmentId(a) === x.id,
+                    )),
+            )
+            .map((r) => r.person),
+        );
+        const redeem = q.star && canRedeem({ redeem: true }, x);
+        const notes = [
+          past.length &&
+            "曾安排 " + unique(past.map((a) => md(a.date))).join("、"),
+          done.length && done.length + " 人已完成",
+          q.star && !redeem && "不開放兌換，將不加 ☆",
+          targets.length < schools.length && "今日重複的安排會略過",
+          students.some((a) => !schools.some((s) => s.id === a.school)) &&
+            "略過考試或放假學校",
+          t.plans.some(
+            (a) =>
+              a.grade === g &&
+              a.date === d &&
+              get(a)?.ver === v &&
+              assessmentId(a) !== x.id,
+          ) && "當日已有其他安排，將追加",
+        ].filter(Boolean);
+        rows.push({
+          g,
+          info,
+          message:
+            [v, x.unit, x.name, x.test, "第" + num(x) + "回", x.kind]
+              .filter(Boolean)
+              .join(" · ") + (redeem ? " ☆" : ""),
+          notes: notes.join(" · "),
+          selected:
+            targets.length > 0 &&
+            !done.length &&
+            !past.length &&
+            (!q.star || redeem),
+          plans: targets.map((sc) => ({
+            school: sc.id,
+            grade: g,
+            date: d,
+            p,
+            subject: sub,
+            done: false,
+            redeem,
+            item: x.id,
+          })),
+        });
+      }
+    }
+    set(rows.length ? { rows } : { error: "請確認年級與課次。" });
+  }
+  const next =
+    preview?.rows?.filter((r) => r.selected).flatMap((r) => r.plans) || [];
+  return (
+    <>
+      <form className="fastLine" onSubmit={prepare}>
+        <input
+          aria-label="快速安排"
+          placeholder="快速安排 · L12 第二回"
+          value={text}
+          onChange={(e) => {
+            input(e.target.value);
+            set(null);
+          }}
+          required
+        />
+        <button>預覽</button>
+      </form>
+      {preview?.error && <small role="alert">{preview.error}</small>}
+      {preview?.rows && (
+        <dialog
+          className="fastDialog"
+          ref={(el) => {
+            if (el && !el.open) el.showModal();
+          }}
+          onCancel={() => set(null)}
+        >
+          <h3>
+            {md(d)} · {sub}　安排預覽
+          </h3>
+          <p>{text}</p>
+          {preview.rows.map((r, i) => (
+            <div key={i}>
+              <label>
+                {r.plans?.length ? (
+                  <input
+                    type="checkbox"
+                    checked={r.selected}
+                    onChange={() =>
+                      set({
+                        rows: preview.rows.map((a) =>
+                          a === r ? { ...a, selected: !a.selected } : a,
+                        ),
+                      })
+                    }
+                  />
+                ) : null}
+                {r.g}　{r.message}
+              </label>
+              {r.notes && <small>{r.notes}</small>}
+              {!r.plans && !r.info.closed && (
+                <button
+                  onClick={() => {
+                    set(null);
+                    edit({ g: r.g, d, info: r.info });
+                  }}
+                >
+                  手動確認
+                </button>
+              )}
+            </div>
+          ))}
+          <footer>
+            <button onClick={() => set(null)}>取消</button>
+            <button
+              disabled={!next.length}
+              className="dark"
+              onClick={() => {
+                commit([...t.plans, ...next.map((a) => ({ ...a, id: uid() }))]);
+                set(null);
+                input("");
+              }}
+            >
+              確認安排 {preview.rows.filter((r) => r.selected).length} 組
+            </button>
+          </footer>
+        </dialog>
+      )}
+    </>
+  );
+}
 export default function Week({
   t,
   date,
@@ -227,6 +437,8 @@ export default function Week({
   }
   const undo = (
     <button
+      aria-label="復原"
+      title="復原"
       disabled={
         undoWeek?.t !== t ||
         undoWeek?.after !== t.plans ||
@@ -241,7 +453,6 @@ export default function Week({
       }}
     >
       <Undo2 size={16} />
-      復原
     </button>
   );
   const [full, setFull] = useState(nextWeekView?.full ?? false);
@@ -376,8 +587,14 @@ export default function Week({
           </div>
           <div className="weekActions">
             {controls}
-            <button onClick={() => navigate(today)}>本週</button>
+
             {undo}
+            <button
+              aria-label="兌換說明"
+              onClick={() => alert("☆ 表示可用點數兌換免寫。")}
+            >
+              <Info size={17} />
+            </button>
             <details className="wkMenu">
               <summary aria-label="更多">
                 <Ellipsis />
@@ -392,17 +609,23 @@ export default function Week({
                     e.target.closest("details")!.open = false;
                   }}
                 />
+                <button
+                  onClick={() => {
+                    resumeDay = today;
+                    navigate(today);
+                  }}
+                >
+                  本週
+                </button>
                 {tools}
               </div>
             </details>
           </div>
-          <div
-            className="leafBook"
-            style={{ "--leaf": paper(active.subject) } as React.CSSProperties}
-          >
+          <div className="leafBook">
             <div className="leafIndex" role="group" aria-label="本週日期">
-              {columns.map(({ d, subject, label }) => (
+              {columns.map(({ d, subject, label, cells }) => (
                 <button
+                  data-rest={cells.every((c) => c.info.closed)}
                   key={d}
                   aria-label={md(d) + " " + label + " " + (subject || "未分配")}
                   aria-pressed={active.d === d}
@@ -417,12 +640,14 @@ export default function Week({
                     dateTime={d}
                     aria-current={today === d ? "date" : undefined}
                   >
-                    {md(d)}
+                    {Number(d.slice(-2))}
                   </time>
-                  <SubjectMark
-                    subject={subject}
-                    fallback={subject?.[0] || "–"}
-                  />
+                  {!cells.every((c) => c.info.closed) && (
+                    <SubjectMark
+                      subject={subject}
+                      fallback={subject?.[0] || "–"}
+                    />
+                  )}
                 </button>
               ))}
             </div>
@@ -434,7 +659,7 @@ export default function Week({
                       dateTime={active.d}
                       aria-current={today === active.d ? "date" : undefined}
                     >
-                      {active.d.replaceAll("-", "/")}
+                      {md(active.d)}
                     </time>{" "}
                     <small>星期{active.label[1]}</small>
                   </div>
@@ -458,6 +683,9 @@ export default function Week({
                     </div>
                   </details>
                 </div>
+                {!active.cells.every((c) => c.info.closed) && (
+                  <Quick {...{ t, active, items, today, commit, edit, get }} />
+                )}
                 <div className="leafPage">
                   {active.cells.every((c) => c.info.closed) && (
                     <div className="leafRest">
@@ -540,7 +768,7 @@ export default function Week({
             ))}
           </div>
         )}
-        <small>☆ 可用點數兌換</small>
+        {board ? <small>☆ 可用點數兌換</small> : null}
       </div>
       {cell && (
         <Editor

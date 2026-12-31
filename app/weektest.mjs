@@ -185,7 +185,7 @@ for (const [width, height] of screens) {
     assert.equal(await tabs.nth(i).getAttribute("aria-pressed"), "true");
     assert.equal(
       await a.locator(".leafIndex time[aria-current]").innerText(),
-      "3/11",
+      "11",
     );
   }
   await a.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
@@ -231,6 +231,7 @@ assert.equal(
 await btn("上一週");
 await btn("下一週");
 await btn("上一週");
+await a.locator(".weekActions summary").click()
 await btn("本週");
 const saved = (await storage()).terms.find((q) => q.id === t.id);
 assert.equal(

@@ -3580,6 +3580,10 @@ function App() {
         body = (
           <>
             <p>
+              <span id="saved" role="status">
+                {saved}
+              </span>{" "}
+              · 本機 · {verified ? "備份已驗證 " + verified + " · " : ""}
               上次下載備份　{lastBackup}
               。請確認檔案已存妥。資料僅儲存在此瀏覽器。清除網站資料可能造成遺失，請定期下載完整備份，包含姓名、評量紀錄、照片與所有學期計畫，請妥善保管。
             </p>
@@ -4067,15 +4071,6 @@ function App() {
             )}
           </>
         )}
-        <div className="bottom">
-          {saved === "已自動儲存" && <Check />}
-          <span id="saved" role="status">
-            {saved}
-          </span>{" "}
-          · 本機 ·{" "}
-          {verified ? "備份已驗證 " + verified : "上次下載 " + lastBackup}　
-          <button onClick={() => open("資料備份")}>資料備份</button>
-        </div>
       </main>
       {modal && dialog()}
     </>

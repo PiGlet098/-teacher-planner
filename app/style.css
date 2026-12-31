@@ -1984,3 +1984,38 @@ form a {
     bottom: calc(84px + env(safe-area-inset-bottom));
   }
 }
+@media screen {
+  #root nav.mainDock {
+    padding: 4px;
+  }
+  #root nav.mainDock button {
+    min-height: 48px;
+    padding: 4px 0;
+    gap: 2px;
+    font-size: 13px;
+  }
+  #root nav.mainDock button.current {
+    margin-inline: 3px;
+  }
+  #root nav.mainDock svg {
+    width: 19px;
+    height: 19px;
+    stroke-width: 1.6;
+  }
+  #root
+    main
+    :is(.toolbar, .row, .overlay form, .wkEdit, .fastDialog)
+    :is(button, select) {
+    font-size: 15px;
+    font-weight: 400;
+  }
+  #root :is(main, .overlay) small:not(.spSheet *) {
+    font-size: 13px;
+  }
+  #root :is(.tools, .toolbar) button svg:not(.subjectMark *) {
+    stroke-width: 1.6;
+  }
+  html {
+    scroll-padding-bottom: calc(90px + env(safe-area-inset-bottom));
+  }
+}

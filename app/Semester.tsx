@@ -331,7 +331,6 @@ export function Semester({
                         "spRest",
                       bound && "spBoundary",
                       d === today && "spNow",
-                      !x.closed && x.manual != null && "spHand",
                     ]
                       .filter(Boolean)
                       .join(" ")}
@@ -365,33 +364,38 @@ export function Semester({
         <section className="spDistribution">
           <div className="spCaption">
             <h2>天數分配</h2>
-            <span>一般評量日 {plan.ordinary} 天</span>
+
             <button aria-label="天數計算" onClick={() => open("天數計算")}>
               <Info />
             </button>
           </div>
-          <div className="spBar" aria-hidden="true">
-            {palette.map((v) => (
-              <i
-                key={v}
-                style={{
-                  flex: plan.counts[v] + " 0 0%",
-                  background: subjectMarks[v].fill,
-                }}
-              />
-            ))}
-          </div>
-          <div className="spFigures">
+          <div className="dayDots">
             {palette.map((v) => (
               <div key={v}>
-                <SubjectMark subject={v} />
-                <strong>{plan.counts[v]}</strong>
-                <small>{v}</small>
+                <span>{v}</span>
+                <div aria-hidden="true">
+                  {Array.from(
+                    { length: Math.max(...palette.map((k) => plan.counts[k])) },
+                    (_, i) => (
+                      <i
+                        key={i}
+                        style={{
+                          background:
+                            i < plan.counts[v]
+                              ? subjectMarks[v].fill
+                              : "#f4f4f6",
+                        }}
+                      />
+                    ),
+                  )}
+                </div>
+                <span>{plan.counts[v]}</span>
               </div>
             ))}
           </div>
           <div className="spSummary">
             {[
+              ["一般評量日", plan.ordinary],
               ["閱讀", plan.counts["閱讀"]],
               ["考前複習", plan.counts["複習"]],
               ["未分配", plan.days.filter((x) => x.open && !x.sub).length],
@@ -460,7 +464,7 @@ export function Semester({
                     <Moon /> 部分學校放假
                   </p>
                   <p>科目旁的小筆表示有學校考試。點日期可查看學校。</p>
-                  <p>淡灰日期為休假或週末，補為補課日，圓點為手動安排。</p>
+                  <p>淡灰日期為休假或週末，補為補課日。</p>
                 </div>
               </>
             )}

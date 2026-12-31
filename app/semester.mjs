@@ -146,7 +146,7 @@ await click("學期計畫設定");
 await click("週期與特殊週");
 await a.getByLabel("考前複習週開始").fill("2027-04-12");
 await click("套用");
-assert.equal(await a.locator(".spSummary strong").nth(1).innerText(), "2");
+assert.equal(await a.locator(".spSummary strong").nth(2).innerText(), "2");
 await a.waitForTimeout(300);
 await a.reload();
 await board();

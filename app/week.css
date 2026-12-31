@@ -966,3 +966,151 @@ main.wrap:has(.wkBoard) {
     display: none;
   }
 }
+.leafBook {
+  --rail: clamp(55px, 7vw, 68px);
+  grid-template-columns: minmax(0, 1fr) var(--rail);
+  margin-top: 12px;
+}
+.leafBook .leafIndex {
+  order: 2;
+  align-items: start;
+  padding-block: 21px;
+  gap: 4px;
+}
+.leafBook .leafIndex button {
+  width: 80%;
+  background: color-mix(in srgb, var(--tab) 55%, white);
+  border-radius: 0 16px 16px 0;
+  min-height: 54px;
+  gap: 1px;
+}
+.leafBook .leafIndex button[aria-pressed="true"] {
+  background: var(--tab);
+}
+.leafBook .leafIndex button[data-rest="true"] {
+  color: #84848a;
+  --tab: #dedee3 !important;
+}
+.leafIndex .subjectMark {
+  --fill: transparent !important;
+}
+.leafBook .dayPlan {
+  background: white;
+  border-radius: 22px;
+  padding: 0 clamp(12px, 3vw, 26px) 10px;
+  min-width: 0;
+}
+.leafBook .dayHeading {
+  min-height: 62px;
+  padding: 0;
+}
+.leafBook .leafDate small {
+  font-size: 13px;
+}
+.leafBook .leafPage {
+  padding: 4px 0;
+}
+.leafBook .gradeEntry {
+  min-height: 49px;
+  flex: 0 0 auto;
+  padding: 10px 4px;
+}
+.fastLine {
+  display: flex;
+  width: 100%;
+  background: #f2f2f4;
+  align-items: center;
+  padding: 2px 4px;
+  border-radius: 16px;
+}
+.fastLine input {
+  background: transparent;
+  min-width: 0;
+  width: 0;
+  flex: 1;
+  font-size: 16px;
+  padding: 8px;
+  border: none;
+}
+.fastLine input::placeholder {
+  font-size: 14px;
+  color: #68686e;
+}
+.fastLine button,
+.fastDialog button {
+  font-size: 15px;
+  min-height: 40px;
+}
+.fastLine button {
+  background: transparent;
+  padding: 6px;
+  color: #45454a;
+}
+.fastDialog {
+  width: min(94vw, 510px);
+  padding: 20px;
+  border: 0;
+  border-radius: 24px;
+  max-height: 82dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.fastDialog::backdrop {
+  background: #19191945;
+}
+.fastDialog > div {
+  padding: 12px 0;
+  border-top: 1px solid #ededf0;
+  font-size: 15px;
+}
+.fastDialog label {
+  display: block;
+  line-height: 1.7;
+}
+.fastDialog input {
+  width: 18px;
+  height: 18px;
+  vertical-align: middle;
+  margin-right: 7px;
+  accent-color: #45454a;
+}
+.fastDialog small {
+  display: block;
+  color: #616167;
+  font-size: 14px;
+}
+.fastDialog footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  background: white;
+  position: sticky;
+  bottom: 0;
+  padding-block: 6px;
+}
+.weekView .weekActions > button svg {
+  display: block;
+}
+@media (max-width: 400px) {
+  .weekView .weekActions {
+    gap: 2px;
+    font-size: 13px;
+  }
+  .weekView .weekActions > button {
+    padding: 4px;
+    min-width: 32px;
+  }
+  .weekActions .weekRange {
+    gap: 2px;
+  }
+}
+.fastLine {
+  gap: 0;
+  box-shadow: none;
+}
+.fastLine input::placeholder {
+  font-size: 13px;
+}
+.fastLine button {
+  white-space: nowrap;
+}
