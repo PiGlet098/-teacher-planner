@@ -1,5 +1,6 @@
 import React from "react";
-const spark = "M50 0Q53 46 100 50Q54 53 50 100Q47 54 0 50Q46 46 50 0";
+const spark =
+  "M44 10Q50 -4 56 10Q61 37 90 44Q104 50 90 56Q62 61 56 90Q50 104 44 90Q38 62 10 56Q-4 50 10 44Q38 38 44 10";
 export function PrintMark({ type }: { type: string }) {
   return (
     <svg
@@ -11,7 +12,7 @@ export function PrintMark({ type }: { type: string }) {
       {type === "cut" ? (
         <>
           <path
-            fill="#a6a6a2"
+            fill="var(--pebble)"
             d="M5 76Q-9 29 39 36Q34 5 72 12Q90 19 68 44Q95 70 59 90Q23 105 5 76"
           />
           <path d="M17 91Q36 43 83 56Q66 97 17 91" />
@@ -35,11 +36,11 @@ export function PrintMark({ type }: { type: string }) {
         </>
       ) : type === "burst" ? (
         <>
-          {Array.from({ length: 16 }, (_, i) => (
+          {Array.from({ length: 10 }, (_, i) => (
             <path
               key={i}
-              d="M45 1H55L52 46H48Z"
-              transform={"rotate(" + i * 22.5 + " 50 50)"}
+              d="M40 44L42 12A8 8 0 0 1 58 12L60 44Z"
+              transform={"rotate(" + i * 36 + " 50 50)"}
             />
           ))}
           <circle cx="50" cy="50" r="13" />
@@ -64,7 +65,7 @@ export function PaperCut({ book = false }) {
     >
       {book ? (
         <>
-          <path d="M33 27L111 44L130 102L48 81Z" fill="#aaa9a5" />
+          <path d="M33 27L111 44L130 102L48 81Z" fill="var(--pebble)" />
           <path d="M53 17Q99 18 122 39L127 98Q96 75 56 77Z" />
           <path d="M126 39Q148 13 196 11L189 75Q145 80 131 98Z" />
           <path
@@ -77,7 +78,7 @@ export function PaperCut({ book = false }) {
         <>
           <path
             d="M43 88Q30 39 75 48Q61 11 104 20L118 68Q91 104 43 88Z"
-            fill="#aaa9a5"
+            fill="var(--pebble)"
           />
           <path d="M110 82Q99 55 124 57Q90 48 107 28Q119 17 136 35Q131 4 153 6Q173 8 160 34Q186 12 195 31Q202 51 171 51Q205 66 185 83Q171 96 154 68Q158 104 135 101Q116 98 132 70Q119 86 110 82" />
           <circle cx="149" cy="52" r="9" fill="white" />

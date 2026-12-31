@@ -234,14 +234,8 @@ export function Semester({
                 <div className="spNo">
                   {boundary && (
                     <div className="monthInk">
-                      <PrintMark
-                        type={
-                          ["flower", "spark", "burst"][
-                            Number(boundary.d.slice(5, 7)) % 3
-                          ]
-                        }
-                      />
-                      {monthName(boundary.d).slice(0, 3).toUpperCase()}
+                      <PrintMark type="flower" />
+                      {monthName(boundary.d)}
                     </div>
                   )}
                   <b>{String(i + 1).padStart(2, "0")}</b>

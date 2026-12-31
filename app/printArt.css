@@ -1,14 +1,20 @@
-/* 拾頁 · two inks, uncoated stock */
+/* 拾頁 · shared neutral palette */
 :root {
-  --paper: #fcfcf9;
-  --ink: #1b1b19;
-  --rule: #d9d9d5;
-  --soft: #f1f1ee;
-
+  --page: #ededef;
+  --paper: #fff;
+  --soft: #f2f2f4;
+  --pebble: #e1e1e4;
+  --ink: #171717;
+  --sub: #858589;
+  --rule: #dadadd;
+  --graphite: #555559;
+  --muted: #69696f;
+  --mist: #f9f9fb;
+  --hairline: #ededf0;
   --display: "Helvetica Neue", Arial, "Noto Sans TC", "PingFang TC", sans-serif;
 }
 body {
-  background: #efefed;
+  background: var(--page);
 }
 header .wrap,
 body:has(.sp) header .wrap,
@@ -21,7 +27,7 @@ body:has(.pg) header .wrap {
   letter-spacing: 0.07em;
 }
 .brand span {
-  border-color: #989895;
+  border-color: var(--sub);
 }
 
 main.wrap .toolbar,
@@ -35,7 +41,7 @@ main.wrap :is(.toolbar, .spHead) h1,
   display: flex;
   align-items: center;
   gap: 11px;
-  font: 800 clamp(23px, 2.35vw, 32px)/1.22 var(--display);
+  font: 600 clamp(23px, 2.35vw, 32px)/1.22 var(--display);
   letter-spacing: 0.035em;
 }
 .printMark {
@@ -82,9 +88,9 @@ main.wrap .empty button {
 }
 /* Subject printing blocks. Keep the lettering upright inside rotated shapes. */
 .inkSubject {
-  --size: 30px;
-  --fill: var(--ink);
-  --letter: white;
+  --size: 26px;
+  --fill: var(--pebble);
+  --letter: var(--ink);
   isolation: isolate;
   display: inline-grid;
   place-items: center;
@@ -120,7 +126,7 @@ main.wrap .empty button {
   background: var(--fill);
 }
 .inkSubject[data-sub="社會"]:before {
-  border-radius: 22%;
+  border-radius: 32%;
   inset: 4%;
   background: var(--fill);
 }
@@ -128,7 +134,7 @@ main.wrap .empty button {
   background: var(--fill);
   inset: 6%;
   transform: rotate(45deg);
-  border-radius: 9%;
+  border-radius: 26%;
 }
 .inkSubject[data-sub="自然"]:before {
   background: var(--fill);
@@ -138,23 +144,22 @@ main.wrap .empty button {
 .inkSubject[data-sub="閱讀"]:before {
   background: var(--fill);
   inset: 2% 3%;
-  border-radius: 50% 50% 6% 6%;
+  border-radius: 50% 50% 18% 18%;
 }
 .inkSubject[data-sub="複習"]:before {
   background: var(--fill);
   clip-path: polygon(22% 0, 78% 0, 100% 50%, 78% 100%, 22% 100%, 0 50%);
 }
-.inkSubject[data-sub="彈性"] {
-  --letter: var(--fill);
-}
 .inkSubject[data-sub="彈性"]:before {
-  border: 1.5px dashed var(--fill);
-  border-radius: 50%;
+  inset: -6%;
+  background: var(--fill);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M30 16C35 -5 65 -5 70 16C91 9 106 36 90 50C106 64 91 91 70 84C65 105 35 105 30 84C9 91 -6 64 10 50C-6 36 9 9 30 16Z'/%3E%3C/svg%3E")
+    center/contain no-repeat;
 }
 .inkSubject:is([data-sub="休假"], [data-sub="考試"], [data-sub="停排"]) {
   background: none;
   border: 0;
-  color: #686866;
+  color: var(--muted);
 }
 .inkSubject[data-sub="考試"]:before {
   border: 2px double currentColor;
@@ -163,9 +168,7 @@ main.wrap .empty button {
   --fill: white;
   --letter: var(--ink);
 }
-.day.chosen .inkSubject[data-sub="彈性"] {
-  --letter: white;
-}
+
 .subKey {
   display: flex;
   align-items: center;
@@ -179,8 +182,8 @@ body:has(.sp) header .wrap {
   margin-bottom: 4px;
 }
 .sp {
-  --line: #c9c9c4;
-  --hint: #51514e;
+  --line: var(--hairline);
+  --hint: var(--graphite);
 }
 .sp .spSheet {
   padding: 3px 0 0;
@@ -194,8 +197,8 @@ body:has(.sp) header .wrap {
 .sp .spHeader {
   height: 32px;
 
-  font-weight: 700;
-  color: var(--ink);
+  font-weight: 500;
+  color: var(--muted);
 }
 .sp .spNo {
   display: grid;
@@ -208,9 +211,9 @@ body:has(.sp) header .wrap {
 .spNo b {
   grid-area: 1/2;
   text-align: right;
-  font: 700 clamp(23px, 2.1vw, 31px)/1 var(--display);
+  font: 500 clamp(23px, 2.1vw, 31px)/1 var(--display);
   letter-spacing: -0.055em;
-  color: #3c3c3a;
+  color: var(--graphite);
 }
 .sp .spNo small {
   grid-column: 1/-1;
@@ -223,7 +226,7 @@ body:has(.sp) header .wrap {
   display: flex;
   align-items: center;
   gap: 3px;
-  font: 900 clamp(15px, 1.28vw, 21px)/1 var(--display);
+  font: 600 clamp(15px, 1.28vw, 21px)/1 var(--display);
   letter-spacing: -0.055em;
   color: var(--ink);
 }
@@ -232,7 +235,7 @@ body:has(.sp) header .wrap {
   height: 1.15em;
 }
 .sp .spLine.newMonth .spNo {
-  box-shadow: inset 0 2px var(--ink);
+  box-shadow: none;
 }
 .sp .spCell,
 .sp .spOutside {
@@ -242,44 +245,44 @@ body:has(.sp) header .wrap {
   left: 5px;
   top: 5px;
   font-size: 13px;
-  font-weight: 550;
+  font-weight: 400;
   line-height: 1;
 }
 .sp .spCell b {
   margin: 0 0 0 10px;
-  font-size: 17px;
+  font-size: 15px;
   line-height: 1;
-  font-weight: 650;
-  --size: 32px;
+  font-weight: 500;
+  --size: 28px;
 }
 .sp .spCell.spOff b {
-  font-size: 16px;
+  font-size: 14px;
 }
 .sp .spOff,
 .sp .spOutside {
-  background: #f2f2ee;
+  background: var(--mist);
 }
 .sp .spCell.spOff span {
-  color: #757570;
+  color: var(--muted);
 }
 .sp .spSpecial[data-special="閱讀・預習週"] {
-  background: #eaeae6;
+  background: var(--soft);
 }
 .sp .spSpecial[data-special="考前複習週"] {
-  background: #dcdcd9;
+  background: var(--page);
 }
 .sp .spSpecial b {
-  --fill: #454543;
+  --fill: var(--pebble);
 }
 .sp .spBoundary {
-  box-shadow: inset 0 2.5px var(--ink);
+  box-shadow: none;
 }
 .sp .spBoundary span {
-  font-weight: 800;
+  font-weight: 600;
 }
 .sp .spNow {
   border-radius: 14px;
-  outline: 1.5px solid var(--ink);
+  outline: none;
   outline-offset: -2px;
 }
 .sp .spNow span,
@@ -296,11 +299,11 @@ body:has(.sp) header .wrap {
   background: var(--paper);
 }
 .sp .spCell:hover {
-  background: #e5e5df;
+  background: var(--page);
 }
 .sp .spKey {
   padding: 8px 6px;
-  background: #efefed;
+  background: var(--page);
 }
 .spAside section {
   background: var(--paper);
@@ -309,7 +312,7 @@ body:has(.sp) header .wrap {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-weight: 800;
+  font-weight: 600;
 }
 .spAside h2 .printMark {
   width: 26px;
@@ -319,15 +322,15 @@ body:has(.sp) header .wrap {
 .spTotals strong,
 .spSummary strong {
   font-family: var(--display);
-  font-weight: 750;
+  font-weight: 550;
 }
 /* Week, register, progress & index */
 .wk:not(.wkBoard) .wkSheet thead small {
   font-size: 13px;
-  color: #535351;
+  color: var(--graphite);
 }
 .wk:not(.wkBoard) .wkSheet thead strong {
-  font: 750 20px/1 var(--display);
+  font: 550 20px/1 var(--display);
   letter-spacing: -0.04em;
   color: var(--ink);
 }
@@ -344,15 +347,15 @@ body:has(.sp) header .wrap {
   margin: 0 7px 3px 0;
 }
 .wk:not(.wkBoard) .wkSheet tbody th {
-  font-weight: 800;
+  font-weight: 600;
 }
 .wk:not(.wkBoard) .wkSheet td.wkOff {
-  background: #e7e7e3;
+  background: var(--soft);
 }
 
 .sheetPaper h3,
 .catBook h3 {
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.03em;
 }
 .sheetPaper h3:before {
@@ -365,27 +368,27 @@ body:has(.sp) header .wrap {
   background: var(--ink);
 }
 .sheetScroll thead th {
-  background: #e9e9e5;
+  background: var(--soft);
 }
 .sheetScroll thead .dueHead {
   background: var(--ink);
 }
 .sheetScroll .pin2 {
-  border-right-color: #797974;
+  border-right-color: var(--rule);
 }
 .pgSheet .pgNumbers strong {
-  font: 800 27px/1.15 var(--display);
+  font: 600 27px/1.15 var(--display);
   letter-spacing: -0.045em;
 }
 
 .pgSheet .pgRow {
-  border-color: #d5d5d0;
+  border-color: var(--hairline);
 }
 .pgSheet .pgName {
   letter-spacing: 0.04em;
 }
 .pgSheet .pgLine:hover {
-  background: #f4f4f0;
+  background: var(--mist);
 }
 
 .catBook summary small {
@@ -405,7 +408,7 @@ body:has(.sp) header .wrap {
 
 .view0 .nav h1,
 .monthword {
-  text-transform: uppercase;
+  text-transform: lowercase;
   letter-spacing: -0.04em;
 }
 
@@ -425,12 +428,12 @@ body:has(.sp) header .wrap {
   margin-bottom: 12px;
 }
 .view4 .widgetTitle h2 {
-  font-weight: 800;
+  font-weight: 600;
 }
 @media (max-width: 1100px) {
   .sp .spCell b {
-    --size: 29px;
-    font-size: 16px;
+    --size: 25px;
+    font-size: 14px;
     margin-left: 11px;
   }
   .sp .spCell span {
@@ -453,7 +456,7 @@ body:has(.sp) header .wrap {
       );
   }
   .sp .spCell b {
-    --size: 30px;
+    --size: 26px;
   }
   .sp .spAside {
     display: grid;
@@ -498,9 +501,9 @@ body:has(.sp) header .wrap {
     left: 3px;
   }
   .sp .spCell b {
-    --size: 25px;
+    --size: 22px;
     margin: 11px 0 0;
-    font-size: 14px;
+    font-size: 13px;
   }
   .sp .spCell.spOff b {
     font-size: 14px;
@@ -525,7 +528,7 @@ body:has(.sp) header .wrap {
 }
 @media (max-width: 370px) {
   .sp .spCell b {
-    --size: 23px;
+    --size: 21px;
     font-size: 13px;
   }
   .sp .spCell span {
@@ -552,7 +555,7 @@ body:has(.sp) header .wrap {
 }
 
 .sp .spHeader {
-  background: #e3e3e0;
+  background: var(--paper);
 }
 .sp .spLine.newMonth .spNo {
   box-shadow: none;
@@ -561,7 +564,7 @@ body:has(.sp) header .wrap {
   box-shadow: none;
 }
 .sp .spBoundary:not(.spNow) span {
-  background: #dededb;
+  background: var(--soft);
   padding: 2px 3px;
   border-radius: 99px;
   top: 2px;
@@ -581,4 +584,86 @@ body:has(.sp) header .wrap {
   .spHead .printMark {
     display: none;
   }
+}
+
+.printMark,
+.paperCut {
+  color: var(--graphite);
+}
+.printMark:is(.leaves, .burst, .index),
+.spAside .printMark,
+.monthInk .printMark {
+  color: var(--sub);
+}
+.monthInk .printMark {
+  width: 1em;
+  height: 1em;
+}
+.sp .spHeader > * {
+  font-weight: 500;
+  color: var(--muted);
+}
+.sp .spLine {
+  border-bottom-color: var(--hairline);
+}
+.sp .spNow .inkSubject,
+.day.today:not(.chosen) .inkSubject {
+  --fill: var(--graphite);
+  --letter: white;
+}
+.sp .spNow:not(.spOff) {
+  background: var(--mist);
+}
+.sp .spCell .inkSubject[data-sub="考試"]:before {
+  border: 1px solid var(--graphite);
+  border-radius: 50%;
+}
+.sp .spCell em:not(:empty) {
+  border-radius: 6px;
+  color: var(--ink);
+}
+.sp .spCell.spOff b {
+  font-weight: 500;
+}
+.sp .spCell b:not([data-sub="考試"]) {
+  border: none;
+}
+.sp .spTotals strong,
+.sp .spSummary strong,
+.sp .spNo b {
+  font-weight: 500;
+}
+.sp .spNo b {
+  color: var(--graphite);
+}
+.wk:not(.wkBoard) .wkSheet thead b,
+.wk:not(.wkBoard) .wkSheet tbody th,
+main.wrap :is(.sheetPaper, .catBook, .pgSheet, .empty) :is(h2, h3, th),
+.pgSheet .pgName,
+.brand {
+  font-weight: 600;
+}
+.wk:not(.wkBoard) .wkSheet thead b {
+  font-size: 16px;
+}
+.wk:not(.wkBoard) .wkSheet i.inkSubject,
+.subKey i.inkSubject {
+  --fill: #bcbcc2;
+}
+.inkKind[data-kind="必寫"] {
+  background: var(--pebble);
+  color: var(--ink);
+}
+.fiveDays .stamp svg {
+  color: var(--pebble);
+}
+.fiveDays .stamp b {
+  color: var(--ink);
+  font-weight: 500;
+}
+.fiveDays .currentDay .stamp svg {
+  color: white;
+}
+.fiveDays .currentDay .stamp b.hollow {
+  color: white;
 }
