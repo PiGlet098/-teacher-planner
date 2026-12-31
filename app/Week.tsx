@@ -1,6 +1,17 @@
+import { SubjectMark, subjectMarks } from "./SubjectMark";
 import { PrintMark } from "./PrintArt";
 import React, { useState } from "react";
-import { ChevronLeft, ChevronRight, Undo2, Maximize2, X } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Undo2,
+  Maximize2,
+  Minimize2,
+  Ellipsis,
+  ArrowLeft,
+  Presentation,
+  X,
+} from "lucide-react";
 import {
   grades,
   week,
@@ -139,6 +150,8 @@ function announcement(t, g, d, sub, plans, items, get) {
 }
 
 let undoWeek: any;
+// The app remounts on week navigation. Carry display state across that render only.
+let nextWeekView: { board: boolean; full: boolean } | undefined;
 export default function Week({
   t,
   date,
@@ -148,7 +161,7 @@ export default function Week({
   tools,
   changeSubject,
 }) {
-  const [board, setBoard] = useState(false),
+  const [board, setBoard] = useState(nextWeekView?.board ?? false),
     [cell, edit] = useState<any>(null),
     [, tick] = useState(0);
   const days = week.slice(0, 5).map((_, i) => add(monday(date), i));
@@ -207,26 +220,137 @@ export default function Week({
       復原
     </button>
   );
+  const [full, setFull] = useState(nextWeekView?.full ?? false);
+  function shiftWeek(offset: number) {
+    nextWeekView = { board, full };
+    navigate(add(date, offset));
+    window.scrollTo(0, 0);
+  }
+  React.useLayoutEffect(() => {
+    nextWeekView = undefined;
+  }, []);
+  React.useEffect(() => {
+    const sync = () => setFull(!!document.fullscreenElement);
+    function closeMenus(event) {
+      document
+        .querySelectorAll<HTMLDetailsElement>(".wkMenu[open]")
+        .forEach((m) => {
+          if (
+            event.key === "Escape" ||
+            (event.type === "click" &&
+              !m.querySelector("summary")?.contains(event.target) &&
+              !event.target.closest("input"))
+          )
+            m.open = false;
+        });
+    }
+    document.addEventListener("fullscreenchange", sync);
+    document.addEventListener("click", closeMenus);
+    document.addEventListener("keydown", closeMenus);
+    return () => {
+      document.removeEventListener("fullscreenchange", sync);
+      document.removeEventListener("click", closeMenus);
+      document.removeEventListener("keydown", closeMenus);
+    };
+  }, []);
+  async function toggleFull() {
+    if (full) {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      setFull(false);
+    } else {
+      try {
+        await document.documentElement.requestFullscreen();
+      } catch {
+        setFull(true);
+      }
+    }
+  }
+  const columns = days.map((d, i) => {
+    const subject = day(d, grades[0]).sub;
+    const cells = grades.map((g) => {
+      const info = day(d, g);
+      const rows = grouped(
+        subset.filter((p) => p.grade === g && p.date === d),
+      ).map((a) => a[0]);
+      const lines = announcement(t, g, d, info.sub, rows, items, get);
+      const content = (
+        <>
+          {info.sub !== subject && <small>{info.sub}</small>}
+          {lines.map((line, j) => (
+            <span key={j}>{line}</span>
+          ))}
+        </>
+      );
+      return { g, info, content, empty: !lines.length && info.sub === subject };
+    });
+    return { d, subject, cells, label: "週" + week[i] };
+  });
+  const controls = (
+    <div className="weekRange">
+      <button aria-label="上一週" onClick={() => shiftWeek(-7)}>
+        <ChevronLeft />
+      </button>
+      <time>
+        {days[0].slice(0, 4)}　{md(days[0])} – {md(days[4])}
+      </time>
+      <button aria-label="下一週" onClick={() => shiftWeek(7)}>
+        <ChevronRight />
+      </button>
+    </div>
+  );
   return (
-    <section className={"wk" + (board ? " wkBoard" : "")}>
-      <div className="wkBar">
-        <h2>{!board && <PrintMark type="leaves" />}每週計畫</h2>
-        {!board && (
-          <button aria-label="上一週" onClick={() => navigate(add(date, -7))}>
-            <ChevronLeft />
+    <section
+      className={
+        "wk weekView" + (board ? " wkBoard" : "") + (full ? " wkFull" : "")
+      }
+    >
+      {board ? (
+        <div className="boardBar">
+          <button
+            aria-label="退出"
+            title="返回每週計畫"
+            onClick={() => {
+              if (full) void toggleFull();
+              setBoard(false);
+            }}
+          >
+            <ArrowLeft />
           </button>
-        )}
-        <strong>
-          {days[0].slice(0, 4)}　{md(days[0])} – {md(days[4])}
-        </strong>
-        {!board && (
-          <>
-            <button aria-label="下一週" onClick={() => navigate(add(date, 7))}>
-              <ChevronRight />
+          {controls}
+          <button
+            aria-label={full ? "退出全螢幕" : "全螢幕"}
+            onClick={toggleFull}
+          >
+            {full ? <Minimize2 /> : <Maximize2 />}
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="weekTop">
+            <h2>
+              <PrintMark type="leaves" />
+              每週計畫
+            </h2>
+            <button
+              className="boardSwitch"
+              aria-label="黑板模式"
+              onClick={() => {
+                setBoard(true);
+                window.scrollTo(0, 0);
+              }}
+            >
+              <Presentation />
+              黑板
             </button>
+          </div>
+          <div className="weekActions">
+            {controls}
             <button onClick={() => navigate(today)}>本週</button>
-            <details>
-              <summary>更多</summary>
+            {undo}
+            <details className="wkMenu">
+              <summary aria-label="更多">
+                <Ellipsis />
+              </summary>
               <div>
                 <input
                   type="date"
@@ -234,88 +358,85 @@ export default function Week({
                   value={date}
                   onChange={(e) => {
                     if (e.target.value) navigate(e.target.value);
+                    e.target.closest("details")!.open = false;
                   }}
                 />
                 {tools}
               </div>
             </details>
-            {undo}
-          </>
-        )}
-        <button className="dark" onClick={() => setBoard(!board)}>
-          {board ? <X /> : <Maximize2 size={16} />}
-          {board ? "退出" : "黑板模式"}
-        </button>
-      </div>
+          </div>
+          <div className="dayStack">
+            {columns.map(({ d, subject, cells, label }) => (
+              <article key={d} className="dayPlan">
+                <div className="dayHeading">
+                  <time
+                    dateTime={d}
+                    aria-current={today === d ? "date" : undefined}
+                  >
+                    {md(d)}
+                  </time>
+                  <small>{label}</small>
+                  <div className="daySubject">
+                    <SubjectMark subject={subject} fallback={subject?.[0]} />
+                    {subject || "—"}
+                  </div>
+                  <details className="wkMenu">
+                    <summary aria-label={md(d) + " 當日操作"}>
+                      <Ellipsis />
+                    </summary>
+                    <div>{changeSubject(d, phase(t, grades[0], d))}</div>
+                  </details>
+                </div>
+                {cells.map(({ g, info, content, empty }) => (
+                  <button
+                    key={g}
+                    className="gradeEntry"
+                    aria-label={g + " " + md(d)}
+                    onClick={() => edit({ g, d, info })}
+                  >
+                    <span aria-hidden="true" className="entryGrade">
+                      {g[0]}
+                    </span>
+                    <span className="entryLines">
+                      {content}
+                      {empty && <small>–</small>}
+                    </span>
+                  </button>
+                ))}
+              </article>
+            ))}
+          </div>
+        </>
+      )}
       <div className="wkSheet">
         <table>
           <thead>
             <tr>
-              <th>年級</th>
-              {days.map((d, i) => (
-                <th key={d} className={today === d ? "wkNow" : ""}>
+              <th scope="col">年級</th>
+              {columns.map(({ d, label, subject }) => (
+                <th key={d} scope="col">
                   <small>
-                    週{week[i]}　<strong>{md(d)}</strong>
+                    {label} <time>{md(d)}</time>
                   </small>
-                  <b>
-                    {!board && (
-                      <i
-                        aria-hidden="true"
-                        className="inkSubject"
-                        data-sub={day(d, grades[0]).sub}
-                      />
-                    )}
-                    {day(d, grades[0]).sub || "—"}
+                  <b
+                    style={{
+                      backgroundColor:
+                        subjectMarks[subject]?.fill || "var(--soft)",
+                    }}
+                  >
+                    {subject || "—"}
                   </b>
-                  {!board && changeSubject(d, phase(t, grades[0], d))}
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {grades.map((g) => (
+            {grades.map((g, i) => (
               <tr key={g}>
-                <th>{g[0]}</th>
-                {days.map((d) => {
-                  const info = day(d, g),
-                    rows = grouped(
-                      subset.filter((p) => p.grade === g && p.date === d),
-                    ).map((a) => a[0]);
-                  const lines = announcement(
-                    t,
-                    g,
-                    d,
-                    info.sub,
-                    rows,
-                    items,
-                    get,
-                  );
-                  const content = (
-                    <>
-                      {info.sub !== day(d, grades[0]).sub && (
-                        <small>{info.sub}</small>
-                      )}
-                      {lines.map((line, i) => (
-                        <span key={i}>{line}</span>
-                      ))}
-                      {!lines.length && !board && <small>–</small>}
-                    </>
-                  );
-                  return (
-                    <td key={d} className={info.open ? "" : "wkOff"}>
-                      {board ? (
-                        content
-                      ) : (
-                        <button
-                          aria-label={g + " " + md(d)}
-                          onClick={() => edit({ g, d, info })}
-                        >
-                          {content}
-                        </button>
-                      )}
-                    </td>
-                  );
-                })}
+                <th scope="row">{g[0]}</th>
+                {columns.map(({ d, cells }) => (
+                  <td key={d}>{cells[i].content}</td>
+                ))}
               </tr>
             ))}
           </tbody>

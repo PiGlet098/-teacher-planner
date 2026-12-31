@@ -118,10 +118,10 @@ await pick(4).click();
 assert.equal(await a.locator(".wkRow").count(), 0);
 await pick(1).click();
 assert.equal(await a.locator(".wkPick").filter({ hasText: "建議" }).count(), 1);
-assert.equal(await cell.innerText(), "1");
+assert.equal(await cell.locator(".entryLines").innerText(), "1");
 await a.getByText("開放兌換").first().click();
-assert.match(await cell.innerText(), /康 1☆/);
-assert.match(await cell.innerText(), /翰南 1/);
+assert.match(await cell.locator(".entryLines").innerText(), /康 1☆/);
+assert.match(await cell.locator(".entryLines").innerText(), /翰南 1/);
 await a.locator(".wkRow summary").first().click();
 await a.getByLabel("學生代號").first().selectOption("a0");
 await a.getByLabel("替代回數").first().selectOption("康軒4");
@@ -149,15 +149,55 @@ await a
   .click();
 await a.locator("dialog button").filter({ hasText: "復原" }).click();
 await btn("完成");
-for (const width of [375, 768, 1024, 1366]) {
-  await a.setViewportSize({ width, height: 850 });
+const screens = [
+  [320, 710],
+  [375, 812],
+  [812, 375],
+  [768, 1024],
+  [1024, 768],
+  [1366, 850],
+];
+assert.equal(await a.locator(".dayPlan").count(), 5);
+assert.equal(await a.locator(".gradeEntry").count(), 20);
+for (const [width, height] of screens) {
+  await a.setViewportSize({ width, height });
+  await a.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  assert(
+    await a.evaluate(
+      () =>
+        document.querySelector(".wkFoot").getBoundingClientRect().bottom <=
+        document.querySelector(".mainDock").getBoundingClientRect().top,
+    ),
+  );
+  await a.evaluate(() => scrollTo(0, 0));
   assert(await a.evaluate(() => document.body.scrollWidth <= innerWidth));
   await a.screenshot({ path: "/tmp/week" + width + ".png" });
 }
 await btn("黑板模式");
 assert(!(await a.locator("header").isVisible()));
 assert.match(await a.locator(".wkBoard").innerText(), /A00/);
+for (const [width, height] of screens) {
+  await a.setViewportSize({ width, height });
+  assert(
+    await a.evaluate(
+      () =>
+        document.body.scrollWidth <= innerWidth &&
+        [...document.querySelectorAll(".wkSheet td")].every(
+          (c) => c.scrollWidth <= c.clientWidth + 1,
+        ),
+    ),
+  );
+  assert.match(await a.locator(".wkBoard tbody").innerText(), /康 1☆/);
+  assert.match(await a.locator(".wkBoard tbody").innerText(), /翰南 1/);
+  await a.screenshot({ path: "/tmp/chalk" + width + ".png" });
+}
+await btn("全螢幕");
+await btn("退出全螢幕");
+await btn("下一週");
+const nextRange = await a.locator(".weekRange time").innerText();
 await btn("退出");
+assert.equal(await a.locator(".weekRange time").innerText(), nextRange);
+await btn("上一週");
 await btn("下一週");
 await btn("上一週");
 await btn("本週");

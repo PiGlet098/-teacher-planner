@@ -124,8 +124,9 @@ assert.equal(
   "數學",
 );
 await click("每週");
-assert.match(await a.locator(".wkSheet thead").innerText(), /數/);
-await a.locator(".wkSheet thead .changeDay").nth(3).click();
+assert.match(await a.locator(".dayStack").innerText(), /數/);
+await a.locator(".dayHeading summary").nth(3).click();
+await a.locator(".dayHeading .changeDay").nth(3).click();
 await a.locator(".subjectGrid button").first().click();
 await click("學期");
 assert.equal(
