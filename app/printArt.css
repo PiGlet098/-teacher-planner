@@ -4,8 +4,7 @@
   --ink: #1b1b19;
   --rule: #d9d9d5;
   --soft: #f1f1ee;
-  --round: 10px;
-  --shadow: none;
+
   --display: "Helvetica Neue", Arial, "Noto Sans TC", "PingFang TC", sans-serif;
 }
 body {
@@ -15,7 +14,7 @@ header .wrap,
 body:has(.sp) header .wrap,
 body:has(.pg) header .wrap {
   padding: 14px 0 12px;
-  border-bottom: 1px solid var(--ink);
+
   margin-bottom: 16px;
 }
 .brand {
@@ -24,79 +23,7 @@ body:has(.pg) header .wrap {
 .brand span {
   border-color: #989895;
 }
-header .tools button {
-  background: none;
-  border-radius: 5px;
-}
-header .tools button:hover {
-  background: white;
-}
-nav.mainDock {
-  border: 1px solid #cacac6;
-  border-radius: 20px;
-  box-shadow: 0 3px 9px #2020200b;
-  background: var(--paper);
-}
-nav.mainDock button {
-  border-radius: 14px;
-}
-main.wrap
-  :is(
-    .tabs,
-    .context > .row,
-    .select select,
-    .outline,
-    .dark,
-    .filters input,
-    .filters select,
-    .actionbar button,
-    .sheetTools button,
-    .wkBar button,
-    .spRange,
-    .spHead > select
-  ) {
-  border-radius: 7px;
-  box-shadow: none;
-}
-main.wrap .tabs {
-  padding: 3px;
-  background: #e1e1de;
-  gap: 2px;
-}
-main.wrap .tabs button {
-  border-radius: 5px;
-  padding-block: 6px;
-  min-height: 37px;
-}
-main.wrap .planNav .tabs {
-  background: none;
-  border-bottom: 1px solid #c3c3bf;
-  gap: 24px;
-  padding: 0;
-}
-main.wrap .planNav .tabs button {
-  border-radius: 0;
-  padding-inline: 0;
-}
-main.wrap .outline {
-  border: 1px solid #aaa9a4;
-  background: transparent;
-}
-main.wrap .outline:hover {
-  background: white;
-  border-color: var(--ink);
-}
-main.wrap .dark {
-  background: var(--ink);
-  color: #fff;
-}
-main.wrap .context > .row {
-  padding: 2px;
-  background: var(--paper);
-}
-main.wrap .context > .row select {
-  background: transparent;
-}
+
 main.wrap .toolbar,
 .pg .toolbar,
 .spHead,
@@ -138,23 +65,20 @@ main.wrap
     .summary,
     .layout > section
   ) {
-  border-radius: 3px 3px 14px 3px;
-  box-shadow: none;
   background: var(--paper);
-  border-top: 2px solid var(--ink);
+  border-radius: var(--round);
 }
 main.wrap .empty {
   padding: clamp(32px, 6vw, 86px) 12px;
-  border-bottom: 1px solid var(--ink);
-  border-radius: 0;
 }
 main.wrap .empty h3 {
   font-size: 19px;
 }
 main.wrap .empty button {
-  border-radius: 0;
-  border-bottom: 1px solid;
-  padding: 5px 0;
+  background: var(--ink);
+  color: white;
+  padding: 10px 18px;
+  border-radius: 99px;
 }
 /* Subject printing blocks. Keep the lettering upright inside rotated shapes. */
 .inkSubject {
@@ -259,10 +183,8 @@ body:has(.sp) header .wrap {
   --hint: #51514e;
 }
 .sp .spSheet {
-  padding: 0;
-  border-radius: 0;
+  padding: 3px 0 0;
   background: var(--paper);
-  border-top: 3px solid var(--ink);
 }
 .sp .spLine {
   grid-template-columns:
@@ -271,7 +193,7 @@ body:has(.sp) header .wrap {
 }
 .sp .spHeader {
   height: 32px;
-  border-bottom: 1px solid var(--ink);
+
   font-weight: 700;
   color: var(--ink);
 }
@@ -356,12 +278,13 @@ body:has(.sp) header .wrap {
   font-weight: 800;
 }
 .sp .spNow {
+  border-radius: 14px;
   outline: 1.5px solid var(--ink);
   outline-offset: -2px;
 }
 .sp .spNow span,
 .sp .spNow.spOff span {
-  border-radius: 2px;
+  border-radius: 99px;
   background: var(--ink);
   color: white;
   padding: 2px 3px;
@@ -371,7 +294,6 @@ body:has(.sp) header .wrap {
 .sp .spCell em:not(:empty) {
   padding: 1px 2px;
   background: var(--paper);
-  border-bottom: 1px solid var(--ink);
 }
 .sp .spCell:hover {
   background: #e5e5df;
@@ -381,9 +303,7 @@ body:has(.sp) header .wrap {
   background: #efefed;
 }
 .spAside section {
-  border-radius: 0;
-  background: none;
-  border-top: 3px solid var(--ink);
+  background: var(--paper);
 }
 .spAside h2 {
   display: flex;
@@ -395,39 +315,13 @@ body:has(.sp) header .wrap {
   width: 26px;
   height: 26px;
 }
-.spAside .spTools {
-  background: var(--paper);
-  border-top: 1px solid var(--ink);
-}
-.spSummary {
-  border-top: 1px solid var(--ink);
-}
+
 .spTotals strong,
 .spSummary strong {
   font-family: var(--display);
   font-weight: 750;
 }
-.spAside .spTools button {
-  border-radius: 0;
-}
 /* Week, register, progress & index */
-.wk:not(.wkBoard) {
-  margin: 0;
-  padding: 0;
-  background: none;
-}
-.wk:not(.wkBoard) > .wkSheet {
-  border-top: 3px solid var(--ink);
-  background: var(--paper);
-}
-.wk:not(.wkBoard) .wkSheet :is(th, td) {
-  background: var(--paper);
-  border-radius: 0;
-  border-color: #d6d6d1;
-}
-.wk:not(.wkBoard) .wkSheet thead th {
-  border-bottom: 1px solid var(--ink);
-}
 .wk:not(.wkBoard) .wkSheet thead small {
   font-size: 13px;
   color: #535351;
@@ -440,7 +334,7 @@ body:has(.sp) header .wrap {
 .wk:not(.wkBoard) .wkSheet .wkNow small,
 .wk:not(.wkBoard) .wkSheet .wkNow strong {
   color: #fff;
-  border-radius: 3px;
+  border-radius: 99px;
 }
 .wk:not(.wkBoard) .wkSheet thead b {
   font-size: 18px;
@@ -451,17 +345,11 @@ body:has(.sp) header .wrap {
 }
 .wk:not(.wkBoard) .wkSheet tbody th {
   font-weight: 800;
-  border-right: 1px solid var(--ink);
 }
 .wk:not(.wkBoard) .wkSheet td.wkOff {
   background: #e7e7e3;
 }
-.wk:not(.wkBoard) .wkSheet td button {
-  border-radius: 0;
-}
-.wk:not(.wkBoard) .wkBar button:not(.dark) {
-  background: var(--paper);
-}
+
 .sheetPaper h3,
 .catBook h3 {
   font-weight: 800;
@@ -489,13 +377,7 @@ body:has(.sp) header .wrap {
   font: 800 27px/1.15 var(--display);
   letter-spacing: -0.045em;
 }
-.pgSheet .pgTrack,
-.pgSheet .pgTrack div {
-  border-radius: 2px;
-}
-.pgSheet .pgTop {
-  border-bottom: 1px solid var(--ink);
-}
+
 .pgSheet .pgRow {
   border-color: #d5d5d0;
 }
@@ -505,30 +387,14 @@ body:has(.sp) header .wrap {
 .pgSheet .pgLine:hover {
   background: #f4f4f0;
 }
-.view2 .filters select,
-.view2 .filters input {
-  background: var(--paper);
-  border: 1px solid #cccac6;
-}
-.catBook summary {
-  border-top: 1px solid var(--ink);
-  padding: 10px 0;
-}
+
 .catBook summary small {
   font-variant-numeric: tabular-nums;
 }
-.catBook thead th {
-  background: #eaeae6;
-  border-radius: 0;
-}
-.catStats section {
-  border-radius: 0;
-  border-top: 1px solid var(--ink);
-  background: #eeeee9;
-}
 .inkKind {
-  border-bottom: 1px solid #aaa;
-  padding: 2px;
+  border-radius: 99px;
+  background: #eee;
+  padding: 3px 8px;
 }
 .inkKind[data-kind="必寫"] {
   background: var(--ink);
@@ -536,23 +402,13 @@ body:has(.sp) header .wrap {
   border: 0;
   padding: 2px 5px;
 }
-.inkKind[data-kind="選寫"] {
-  border-bottom-style: dashed;
-}
+
 .view0 .nav h1,
 .monthword {
   text-transform: uppercase;
   letter-spacing: -0.04em;
 }
-.view0 .grid {
-  gap: 0;
-  border-top: 2px solid var(--ink);
-}
-.view0 .day {
-  border: 0;
-  border-top: 1px solid #d5d5d1;
-  border-radius: 0;
-}
+
 .view0 .day .tag {
   --size: 26px;
   font-size: 14px;
@@ -692,5 +548,37 @@ body:has(.sp) header .wrap {
   .sp .spNo small {
     letter-spacing: -0.65px;
     white-space: nowrap;
+  }
+}
+
+.sp .spHeader {
+  background: #e3e3e0;
+}
+.sp .spLine.newMonth .spNo {
+  box-shadow: none;
+}
+.sp .spBoundary {
+  box-shadow: none;
+}
+.sp .spBoundary:not(.spNow) span {
+  background: #dededb;
+  padding: 2px 3px;
+  border-radius: 99px;
+  top: 2px;
+  left: 1px;
+}
+.sp .spKey {
+  background: var(--paper);
+}
+.spAside h2 .printMark {
+  width: 32px;
+  height: 32px;
+}
+.spHead .printMark {
+  width: 1.65em;
+}
+@media (max-width: 740px) {
+  .spHead .printMark {
+    display: none;
   }
 }

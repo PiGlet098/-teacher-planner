@@ -161,7 +161,10 @@ export function Semester({
   return (
     <div className="sp">
       <div className="spHead">
-        <h1>學期計畫</h1>
+        <h1>
+          學期計畫
+          <PrintMark type="cut" />
+        </h1>
         {termControl}
         <div className="tabs">
           {phases.map((v, i) => (

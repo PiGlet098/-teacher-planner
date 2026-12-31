@@ -4,11 +4,22 @@ export function PrintMark({ type }: { type: string }) {
   return (
     <svg
       aria-hidden="true"
-      viewBox="0 0 100 100"
+      viewBox={type === "cut" ? "0 0 170 100" : "0 0 100 100"}
       className={"printMark " + type}
       fill="currentColor"
     >
-      {type === "flower" ? (
+      {type === "cut" ? (
+        <>
+          <path
+            fill="#a6a6a2"
+            d="M5 76Q-9 29 39 36Q34 5 72 12Q90 19 68 44Q95 70 59 90Q23 105 5 76"
+          />
+          <path d="M17 91Q36 43 83 56Q66 97 17 91" />
+          <path d="M93 43C51 3 113 -13 116 29C144 -13 174 37 136 48C189 61 142 108 122 71C122 118 66 94 96 65C56 83 54 34 93 43" />
+          <circle cx="112" cy="51" r="10" fill="white" />
+          <path d={spark} transform="translate(0 0) scale(.32)" />
+        </>
+      ) : type === "flower" ? (
         <>
           {Array.from({ length: 6 }, (_, i) => (
             <ellipse
