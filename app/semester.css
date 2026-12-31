@@ -428,3 +428,297 @@
     padding: 6px 13px;
   }
 }
+/* A single continuous week grid, with a heading above each month start. */
+.sp .spSpread {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+.sp .spSheet {
+  --columns: clamp(34px, 6vw, 72px) repeat(7, minmax(0, 1fr));
+  display: grid;
+  grid-template-columns: var(--columns);
+  padding: 7px clamp(4px, 1vw, 14px) 6px;
+}
+.sp .spSheet .spLine {
+  grid-column: 1/-1;
+  grid-template-columns: var(--columns);
+}
+.sp .spSheet .spMonth {
+  margin: 0;
+  text-align: center;
+  font: 500 15px/19px var(--display);
+  letter-spacing: -0.02em;
+  color: var(--graphite);
+}
+.sp .spSheet .spNo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  gap: 2px;
+}
+#root .sp .spSheet .spNo b {
+  color: #95959c;
+  font-size: 12px;
+}
+.sp .spSheet .spNo small {
+  margin: 0;
+  align-self: center;
+  border-radius: 7px;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 10px;
+  padding: 1px 5px;
+}
+.sp .spSheet .spCell {
+  --date-size: 12px;
+}
+#root .sp .spSheet .spCell > span {
+  padding: 0;
+  font-size: var(--date-size);
+  font-weight: 400;
+  background: none;
+}
+#root .sp .spSheet .spCell[aria-current="date"] > span {
+  font-size: calc(var(--date-size) * 1.15);
+  font-weight: 700;
+  color: #171717;
+  line-height: 15px;
+  background: none;
+  outline: none;
+  text-decoration: none;
+}
+.sp .spSheet .subjectLegend {
+  grid-column: 1/-1;
+  padding: 5px 0 0;
+  gap: clamp(7px, 2vw, 24px);
+}
+.sp .spSheet .subjectLegend button,
+.sp .spCaption button,
+.sp .spHead h1 button {
+  padding: 0;
+  width: 34px;
+  height: 34px;
+  color: var(--graphite);
+}
+.sp .spHead h1 {
+  gap: 4px;
+}
+.sp .spSheet .subjectLegend svg:not(.lucide-info) {
+  stroke-width: 1.5;
+}
+.sp .lucide-info {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.5;
+  color: var(--muted);
+}
+.spDistribution {
+  background: white;
+  border-radius: 22px;
+  padding: 9px clamp(14px, 3vw, 32px) 13px;
+}
+.spCaption,
+.spFigures > div,
+.spSummary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.spCaption h2 {
+  font-size: 17px;
+  margin: 0;
+}
+.spCaption span,
+.spFigures small,
+.spSummary {
+  font-size: 13px;
+  color: var(--muted);
+}
+.spCaption button {
+  margin-left: auto;
+}
+.spBar {
+  display: flex;
+  overflow: hidden;
+  background: var(--soft);
+  height: 7px;
+  border-radius: 9px;
+  margin: 5px 0 12px;
+}
+.spFigures {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+}
+.spFigures > div {
+  justify-content: center;
+  gap: 6px;
+}
+.spFigures strong {
+  font: 400 20px/1.2 var(--display);
+}
+.spFigures .subjectMark {
+  --size: 22px;
+}
+.spDistribution .spSummary {
+  border: 0;
+  margin: 10px 0 0;
+  justify-content: center;
+  gap: clamp(12px, 3vw, 36px);
+  padding: 0;
+}
+.spDistribution .spSummary strong {
+  font-size: inherit;
+  color: var(--ink);
+}
+.sp .spMini,
+.sp .spCycle {
+  width: min(430px, 94vw);
+  padding: 18px 20px;
+}
+.sp .spMini .toolbar,
+.sp .spCycle .toolbar {
+  margin-bottom: 6px;
+}
+.sp .spMini p {
+  font-size: 14px;
+  margin: 10px 0;
+}
+.sp .spPair {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 5px;
+  color: var(--sub);
+}
+.sp .spPair input {
+  margin: 0;
+  color: var(--ink);
+  width: 100%;
+  min-width: 0;
+}
+.spCycle legend {
+  width: 100%;
+  line-height: 28px;
+  color: var(--graphite);
+}
+.spCycle [role="switch"] {
+  float: right;
+  border-radius: 20px;
+  padding: 3px;
+  width: 43px;
+  height: 26px;
+  justify-content: flex-start;
+  background: var(--pebble);
+}
+.spCycle [role="switch"] i {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: white;
+}
+.spCycle [role="switch"][aria-checked="true"] {
+  background: var(--ink);
+  justify-content: flex-end;
+}
+.spCycle [role="alert"] {
+  color: #924730;
+}
+.spCycle footer {
+  margin-top: 10px;
+  gap: 5px;
+}
+.spCycle footer button {
+  padding: 9px 12px;
+}
+@media (max-width: 740px) {
+  .sp .spSheet .spCell {
+    --date-size: 11px;
+  }
+  .sp .spSheet .spMonth {
+    font-size: 13px;
+  }
+  .spFigures > div {
+    display: grid;
+    grid-template-columns: auto auto;
+    align-items: center;
+    gap: 3px;
+  }
+  .spFigures small {
+    grid-column: 1/-1;
+    text-align: center;
+    font-size: 12px;
+  }
+  .spFigures strong {
+    font-size: 17px;
+  }
+  .spFigures .subjectMark {
+    --size: 18px;
+  }
+  .spDistribution .spSummary {
+    font-size: 12px;
+  }
+  .sp .spSheet .subjectLegend {
+    column-gap: 6px;
+  }
+  .sp .spSheet .subjectLegend button {
+    width: 26px;
+  }
+}
+@media (max-width: 365px) {
+  .sp .spSheet .subjectLegend {
+    column-gap: 4px;
+  }
+  .sp .spSheet .subjectLegend span {
+    gap: 2px;
+  }
+  .sp .spSheet .subjectLegend .subjectMark {
+    --size: 15px;
+  }
+  .sp .spMini,
+  .sp .spCycle {
+    padding: 14px;
+  }
+  .sp .spPair input {
+    font-size: 12px;
+    padding-inline: 1px;
+  }
+  .sp .spPair {
+    gap: 2px;
+  }
+  .spCycle footer button {
+    padding: 9px 6px;
+    font-size: 13px;
+  }
+  .sp .spHead h1 button {
+    width: 26px;
+  }
+  .sp .spHead .select select {
+    max-width: 152px;
+  }
+}
+.sp form:is(.spCycle, .spMini) {
+  gap: 7px;
+}
+.sp .spCycle fieldset {
+  margin: 3px 0;
+}
+.sp .spCycle legend {
+  padding-bottom: 3px;
+}
+.sp .spMini p {
+  margin: 3px 0;
+}
+@media (max-width: 365px) {
+  .sp .spHead .select select {
+    padding-left: 25px;
+    padding-right: 16px;
+    font-size: 12px;
+  }
+  .sp .spHead .select svg:last-child {
+    right: 2px;
+    width: 13px;
+  }
+}

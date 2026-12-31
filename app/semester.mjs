@@ -62,6 +62,7 @@ await a.setViewportSize({ width: 1024, height: 768 });
 assert.equal(await a.locator(".spCell").count(), 64);
 await cell("2027-03-11").click();
 await click("數學");
+await click("學期計畫設定");
 await click("每週預設科目");
 await a.getByLabel("星期四", { exact: true }).selectOption("國語");
 await click("套用");
@@ -94,6 +95,7 @@ assert.equal(
   await a.locator(".spCell").first().getAttribute("data-date"),
   "2027-04-16",
 );
+await click("學期計畫設定");
 await click("週期與特殊週");
 await a.getByLabel("期末週期結束").fill("2027-06-25");
 await click("套用");
@@ -108,10 +110,12 @@ assert.equal(
 );
 await a.getByLabel("考試年級").selectOption("三年級");
 await click("期中");
+await click("學期計畫設定");
 await click("各校考試日期");
 await a.locator(".spExam").nth(1).getByLabel("期中考開始").fill("2027-04-14");
 await click("套用");
 assert.match(await cell("2027-04-14").getAttribute("title"), /關東/);
+await click("學期計畫設定");
 await click("週期與特殊週");
 await a.getByLabel("考前複習週開始").fill("2027-04-12");
 await click("套用");
@@ -144,6 +148,7 @@ assert.equal(
 );
 assert.equal(await cell("2027-03-10").locator("em").innerText(), "休");
 await a.setViewportSize({ width: 320, height: 710 });
+await click("學期計畫設定");
 await click("各校考試日期");
 assert.equal(
   await a.locator("form").evaluate((f) => f.scrollWidth === f.clientWidth),
