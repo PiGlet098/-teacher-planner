@@ -62,7 +62,7 @@
 .spLine {
   display: grid;
   grid-template-columns: 86px repeat(7, minmax(0, 1fr));
-  border-bottom: 1px solid var(--line);
+  border: 0;
 }
 .spHeader {
   height: 38px;
@@ -100,7 +100,7 @@
 .spCell,
 .spOutside {
   position: relative;
-  border-left: 1px solid var(--line);
+  border: 0;
   padding: 0;
 }
 .spCell span,
@@ -127,18 +127,11 @@
 }
 .spOff,
 .spOutside {
-  background: #f7f7f7;
   color: #858585;
 }
 .spOff b {
   font-size: 18px;
   font-weight: 400;
-}
-.spSpecial {
-  background: #f0f0f1;
-}
-.spBoundary {
-  box-shadow: inset 0 2px #191919;
 }
 .spBoundary span {
   font-weight: 700;

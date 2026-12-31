@@ -234,73 +234,110 @@ body:has(.sp) header .wrap {
   width: 1.15em;
   height: 1.15em;
 }
-.sp .spLine.newMonth .spNo {
-  box-shadow: none;
-}
-.sp .spCell,
-.sp .spOutside {
+
+.sp .spSheet .spLine,
+.sp .spSheet .spLine > * {
   border: 0;
-}
-.sp .spCell span {
-  left: 5px;
-  top: 5px;
-  font-size: 13px;
-  font-weight: 400;
-  line-height: 1;
-}
-.sp .spCell b {
-  margin: 0 0 0 10px;
-  font-size: 15px;
-  line-height: 1;
-  font-weight: 500;
-  --size: 28px;
-}
-.sp .spCell.spOff b {
-  font-size: 14px;
-}
-.sp .spOff,
-.sp .spOutside {
-  background: var(--mist);
-}
-.sp .spCell.spOff span {
-  color: var(--muted);
-}
-.sp .spSpecial[data-special="閱讀・預習週"] {
-  background: var(--soft);
-}
-.sp .spSpecial[data-special="考前複習週"] {
-  background: var(--page);
-}
-.sp .spSpecial b {
-  --fill: var(--pebble);
-}
-.sp .spBoundary {
   box-shadow: none;
+  background: white;
 }
-.sp .spBoundary span {
+.sp .spSheet .spCell {
+  display: grid;
+  grid-template-rows: 15px var(--stamp-size, 26px);
+  place-content: center;
+  justify-items: center;
+  align-items: center;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.sp .spSheet .spCell span {
+  position: static;
+  font: 400 12px/15px var(--display);
+  padding: 0;
+  color: var(--graphite);
+}
+.sp .spSheet .spCell b {
+  --size: var(--stamp-size, 26px);
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+}
+.sp .spSheet .spCell:nth-last-child(-n + 2) span {
+  color: var(--sub);
+}
+.sp .spSheet .spBoundary span {
   font-weight: 600;
 }
-.sp .spNow {
-  border-radius: 14px;
-  outline: none;
-  outline-offset: -2px;
-}
-.sp .spNow span,
-.sp .spNow.spOff span {
-  border-radius: 99px;
+.sp .spSheet .spNow span {
   background: var(--ink);
   color: white;
-  padding: 2px 3px;
-  top: 3px;
-  left: 3px;
+  padding-inline: 4px;
+  border-radius: 99px;
 }
+.sp .spSheet .spSpecial:not(.spNow) b {
+  --fill: var(--soft);
+}
+.sp .spSheet .spNo b {
+  font-size: 16px;
+  font-weight: 400;
+  color: var(--sub);
+  letter-spacing: 0;
+}
+.sp .spSheet .spNo {
+  padding-inline: 8px;
+  align-content: center;
+  grid-template-rows: auto auto;
+}
+.sp .spSheet .spNo small {
+  color: var(--muted);
+  margin-top: 3px;
+}
+.sp .spSheet .spCell:hover b {
+  --fill: #d2d2d8;
+}
+.sp .spSheet .spNow:hover b {
+  --fill: var(--graphite);
+}
+@media (max-width: 1100px) {
+  .sp .spSheet {
+    --stamp-size: 24px;
+  }
+}
+@media (max-width: 740px) {
+  .sp .spSheet {
+    --stamp-size: 22px;
+  }
+  .sp .spSheet .spCell span {
+    font-size: 11px;
+  }
+  .sp .spSheet .spCell b {
+    font-size: 13px;
+  }
+  .sp .spSheet .spNo {
+    padding: 0;
+    justify-content: center;
+  }
+  .sp .spSheet .spNo b {
+    font-size: 13px;
+  }
+  .sp .spSheet .spNo small {
+    margin-top: 1px;
+  }
+  .sp .spSheet .spCell em:not(:empty) {
+    bottom: 1px;
+    top: auto;
+    right: 0;
+    font-size: 9px;
+    line-height: 1;
+  }
+}
+
 .sp .spCell em:not(:empty) {
   padding: 1px 2px;
   background: var(--paper);
 }
-.sp .spCell:hover {
-  background: var(--page);
-}
+
 .sp .spKey {
   padding: 8px 6px;
   background: var(--page);
@@ -431,19 +468,6 @@ body:has(.sp) header .wrap {
   font-weight: 600;
 }
 @media (max-width: 1100px) {
-  .sp .spCell b {
-    --size: 25px;
-    font-size: 14px;
-    margin-left: 11px;
-  }
-  .sp .spCell span {
-    font-size: 12px;
-    top: 4px;
-    left: 3px;
-  }
-  .sp .spBoundary b {
-    margin-top: 9px;
-  }
   .sp .spSpread {
     gap: 12px;
   }
@@ -454,9 +478,6 @@ body:has(.sp) header .wrap {
         2,
         minmax(0, 0.75fr)
       );
-  }
-  .sp .spCell b {
-    --size: 26px;
   }
   .sp .spAside {
     display: grid;
@@ -495,23 +516,6 @@ body:has(.sp) header .wrap {
     font-size: 9px;
     max-width: none;
   }
-  .sp .spCell span {
-    font-size: 11px;
-    top: 3px;
-    left: 3px;
-  }
-  .sp .spCell b {
-    --size: 22px;
-    margin: 11px 0 0;
-    font-size: 13px;
-  }
-  .sp .spCell.spOff b {
-    font-size: 14px;
-  }
-  .sp .spNow span {
-    padding: 1px 2px;
-    top: 2px;
-  }
   .sp .spCell em:not(:empty) {
     padding: 0;
     font-size: 9px;
@@ -527,13 +531,6 @@ body:has(.sp) header .wrap {
   }
 }
 @media (max-width: 370px) {
-  .sp .spCell b {
-    --size: 21px;
-    font-size: 13px;
-  }
-  .sp .spCell span {
-    font-size: 10px;
-  }
   .sp .spHead {
     gap: 4px;
   }
@@ -557,19 +554,7 @@ body:has(.sp) header .wrap {
 .sp .spHeader {
   background: var(--paper);
 }
-.sp .spLine.newMonth .spNo {
-  box-shadow: none;
-}
-.sp .spBoundary {
-  box-shadow: none;
-}
-.sp .spBoundary:not(.spNow) span {
-  background: var(--soft);
-  padding: 2px 3px;
-  border-radius: 99px;
-  top: 2px;
-  left: 1px;
-}
+
 .sp .spKey {
   background: var(--paper);
 }
@@ -603,17 +588,13 @@ body:has(.sp) header .wrap {
   font-weight: 500;
   color: var(--muted);
 }
-.sp .spLine {
-  border-bottom-color: var(--hairline);
-}
+
 .sp .spNow .inkSubject,
 .day.today:not(.chosen) .inkSubject {
   --fill: var(--graphite);
   --letter: white;
 }
-.sp .spNow:not(.spOff) {
-  background: var(--mist);
-}
+
 .sp .spCell .inkSubject[data-sub="考試"]:before {
   border: 1px solid var(--graphite);
   border-radius: 50%;
