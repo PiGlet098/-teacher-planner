@@ -15,6 +15,7 @@ import {
   setSubject,
 } from "./model";
 import "./semester.css";
+import { SubjectMark, subjectMarks } from "./SubjectMark";
 import { PrintMark } from "./PrintArt";
 import { monthName } from "./widgets";
 
@@ -278,9 +279,7 @@ export function Semester({
                         .join(" ")}
                     >
                       <span>{bound ? md(d) : Number(d.slice(-2))}</span>
-                      <b className="inkSubject" data-sub={x.sub}>
-                        {short(x.sub)}
-                      </b>
+                      <SubjectMark subject={x.sub} fallback={short(x.sub)} />
                       <em>
                         {x.exams.length && x.sub !== "考試"
                           ? "考"
@@ -296,6 +295,14 @@ export function Semester({
               </div>
             );
           })}
+          <div className="subjectLegend" role="group" aria-label="科目圖例">
+            {Object.keys(subjectMarks).map((v) => (
+              <span key={v}>
+                <SubjectMark subject={v} />
+                {v}
+              </span>
+            ))}
+          </div>
           <div className="spKey">
             <span>小字「考、休」為個別學校日程</span>
             <span>補　補課日</span>
@@ -312,7 +319,11 @@ export function Semester({
               {planSubjects.slice(0, 6).map((v) => (
                 <div key={v}>
                   <span className="subKey">
-                    <i className="inkSubject" data-sub={v} />
+                    {v in subjectMarks ? (
+                      <SubjectMark subject={v} />
+                    ) : (
+                      <i className="inkSubject" data-sub={v} />
+                    )}
                     {v}
                   </span>
                   <strong>{plan.counts[v]}</strong> 天

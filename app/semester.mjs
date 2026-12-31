@@ -65,8 +65,14 @@ await click("數學");
 await click("每週預設科目");
 await a.getByLabel("星期四", { exact: true }).selectOption("國語");
 await click("套用");
-assert.equal(await cell("2027-03-11").locator("b").innerText(), "數");
-assert.equal(await cell("2027-03-18").locator("b").innerText(), "國");
+assert.equal(
+  await cell("2027-03-11").locator("b").getAttribute("data-sub"),
+  "數學",
+);
+assert.equal(
+  await cell("2027-03-18").locator("b").getAttribute("data-sub"),
+  "國語",
+);
 await cell("2027-03-18").click();
 await click("清除");
 assert.equal(await cell("2027-03-18").locator("b").innerText(), "");
@@ -74,7 +80,10 @@ await cell("2027-03-13").click();
 await a.locator("form").getByText("放假與補課").click();
 await a.getByLabel("全班日程").selectOption("補課日");
 await click("套用");
-assert.equal(await cell("2027-03-13").locator("b").innerText(), "彈");
+assert.equal(
+  await cell("2027-03-13").locator("b").getAttribute("data-sub"),
+  "彈性",
+);
 await cell("2027-03-10").click();
 await a.locator("form").getByText("放假與補課").click();
 await a.getByLabel("全班日程").selectOption("國定假日");
@@ -110,19 +119,28 @@ assert.equal(await a.locator(".spSummary strong").nth(1).innerText(), "2");
 await a.waitForTimeout(300);
 await a.reload();
 await board();
-assert.equal(await cell("2027-03-11").locator("b").innerText(), "數");
+assert.equal(
+  await cell("2027-03-11").locator("b").getAttribute("data-sub"),
+  "數學",
+);
 await click("每週");
 assert.match(await a.locator(".wkSheet thead").innerText(), /數/);
 await a.locator(".wkSheet thead .changeDay").nth(3).click();
 await a.locator(".subjectGrid button").first().click();
 await click("學期");
-assert.equal(await cell("2027-03-11").locator("b").innerText(), "國");
+assert.equal(
+  await cell("2027-03-11").locator("b").getAttribute("data-sub"),
+  "國語",
+);
 await cell("2027-03-10").click();
 await a.locator("form").getByText("放假與補課").click();
 await a.getByLabel("全班日程").selectOption("");
 await a.locator("form").getByLabel("關埔國小").check();
 await click("套用");
-assert.equal(await cell("2027-03-10").locator("b").innerText(), "數");
+assert.equal(
+  await cell("2027-03-10").locator("b").getAttribute("data-sub"),
+  "數學",
+);
 assert.equal(await cell("2027-03-10").locator("em").innerText(), "休");
 await a.setViewportSize({ width: 320, height: 710 });
 await click("各校考試日期");
@@ -145,7 +163,10 @@ await a.locator('[title="資料備份"]').click();
 await a.locator("input[type=file]").last().setInputFiles(path);
 await a.locator(".todayDesk").waitFor();
 await board();
-assert.equal(await cell("2027-03-11").locator("b").innerText(), "國");
+assert.equal(
+  await cell("2027-03-11").locator("b").getAttribute("data-sub"),
+  "國語",
+);
 assert.equal(await cell("2027-03-10").locator("em").innerText(), "休");
 await browser.close();
 console.log("Semester passed");
