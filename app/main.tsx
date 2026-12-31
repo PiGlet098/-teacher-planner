@@ -1,4 +1,5 @@
 /// <reference path="./css.d.ts" />
+import Progress from "./Progress";
 import RegisterSheet from "./RegisterSheet";
 import CatalogSummary from "./CatalogSummary";
 import {
@@ -2235,7 +2236,10 @@ function App() {
     return (
       <>
         <div className="toolbar">
-          <h1>進度總覽</h1>
+          <button className="outline" onClick={() => go(3)}>
+            返回進度總覽
+          </button>
+          <h1>各校明細</h1>
           <button
             className="outline"
             onClick={() => open("學校教學進度", s.notes)}
@@ -4354,7 +4358,27 @@ function App() {
                 )}
               </div>
             )}
-            {page === 1 ? (
+            {page === 3 && mode !== 3 ? (
+              <Progress
+                t={t}
+                today={today}
+                p={p}
+                save={() => persist(false)}
+                legacy={() => go(3, 3)}
+                phaseControl={tabs(["期中考", "期末考"], p, changePhase)}
+                term={select(
+                  t.name,
+                  db.terms.map((a) => a.name),
+                  (v) => {
+                    ti = db.terms.findIndex((a) => a.name === v);
+                    si = 0;
+                    p = cycleAt(db.terms[ti], g, today);
+                    reset();
+                  },
+                  <CalendarRange />,
+                )}
+              />
+            ) : page === 1 ? (
               <Week
                 t={t}
                 date={date}

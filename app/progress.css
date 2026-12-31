@@ -1,0 +1,252 @@
+.pgSheet {
+  font-variant-numeric: tabular-nums;
+  padding: 8px 28px 14px;
+}
+.pgTop,
+.pgNumbers,
+.pgCounts,
+.pgName,
+.pgDialog label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pgTop,
+.pgCounts {
+  justify-content: space-between;
+}
+.pgTop {
+  color: #646464;
+  font-size: 14px;
+  padding: 12px 0;
+}
+.pgRow {
+  position: relative;
+  border-top: 1px solid #dedede;
+  --bar: #407abd;
+}
+.pgRow.watch {
+  --bar: #d5a222;
+}
+.pgRow.behind {
+  --bar: #c45550;
+}
+.pgRow.unknown {
+  --bar: #777;
+}
+.pgLine {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 105px minmax(280px, 1fr) 135px 195px;
+  gap: 24px;
+  align-items: center;
+  text-align: left;
+  white-space: normal;
+  border-radius: 0;
+  padding: 18px 0;
+  color: #191919;
+  font-size: 15px;
+  line-height: 1.5;
+  font-weight: 400;
+}
+.pgLine[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.pgLine:hover {
+  background: #fafafa;
+}
+.pgName {
+  font-size: 19px;
+}
+.pgNumbers strong {
+  font-size: 23px;
+  letter-spacing: -0.5px;
+}
+.pgNumbers span,
+.pgCounts,
+.pg small,
+.pgEmpty {
+  font-size: 13px;
+  color: #5d5d5d;
+}
+.pgNumbers small {
+  margin-left: auto;
+}
+.pgTrack {
+  position: relative;
+  background: #e6e6e7;
+  border-radius: 5px;
+  height: 10px;
+  margin: 8px 0 10px;
+}
+.pgTrack div {
+  background: var(--bar);
+  height: 100%;
+  border-radius: 5px;
+}
+.pgTrack i {
+  position: absolute;
+  top: -5px;
+  height: 20px;
+  border-left: 2px dashed #191919;
+  transform: translateX(-1px);
+}
+.pgForecast small,
+.pgDays small,
+.pgHint {
+  display: block;
+  margin-top: 3px;
+}
+.pg .pgHint {
+  color: #8b4437;
+}
+.pgEmpty {
+  grid-column: 2/-1;
+}
+.pgRow:not(.depth0) {
+  margin-left: 18px;
+}
+.pgRow:not(.depth0) .pgName {
+  font-size: 16px;
+}
+.depth2 .pgLine {
+  padding-bottom: 30px;
+}
+.pgRate {
+  position: absolute;
+  bottom: 6px;
+  left: 0;
+  padding: 4px 0;
+  color: #555;
+  font-size: 12px;
+}
+.pgDialog {
+  border: 0;
+  border-radius: 24px;
+  padding: 0;
+  width: min(400px, 95vw);
+}
+.pgDialog::backdrop {
+  background: #19191955;
+}
+.pgDialog form {
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+}
+.pgDialog label {
+  justify-content: space-between;
+  margin: 10px 0;
+}
+.pgDialog input {
+  width: 100px;
+  margin-left: auto;
+}
+.pgNote {
+  display: block;
+  line-height: 1.7;
+}
+@media (max-width: 1100px) {
+  .pgLine {
+    grid-template-columns: 90px minmax(230px, 1fr) 115px 172px;
+    gap: 14px;
+  }
+  .pgSheet {
+    padding: 8px 18px;
+  }
+  .pgCounts {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+}
+@media (max-width: 860px) {
+  .pgLine {
+    grid-template-columns: 1fr auto;
+    gap: 7px 12px;
+    padding: 14px 0;
+  }
+  .pgName {
+    grid-column: 1;
+  }
+  .pgMeter {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .pgDays {
+    grid-row: 1;
+    grid-column: 2;
+    font-size: 13px;
+  }
+  .pgDays small,
+  .pgForecast small {
+    display: inline;
+    margin-left: 8px;
+  }
+  .pgForecast {
+    grid-column: 1/-1;
+    font-size: 14px;
+  }
+  .pgRow:not(.depth0) {
+    margin-left: 10px;
+  }
+  .pgEmpty {
+    grid-row: 1;
+  }
+  .pg .toolbar {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .pg .context {
+    flex-wrap: wrap;
+  }
+  .pgTop {
+    font-size: 12px;
+  }
+  .pgNumbers strong {
+    font-size: 20px;
+  }
+  .pgName {
+    gap: 3px;
+    font-size: 16px;
+  }
+  .pgCounts {
+    font-size: 12px;
+  }
+  .pgSheet {
+    padding: 6px 12px;
+  }
+  .pgName b {
+    overflow-wrap: anywhere;
+  }
+}
+@media (min-width: 861px) and (max-height: 900px) {
+  body:has(.pg) header .wrap {
+    padding: 14px 0 10px;
+  }
+  .pg .toolbar,
+  .pg .context {
+    margin: 8px 0;
+  }
+  .pgSheet {
+    margin: 10px 0;
+    padding-block: 2px 6px;
+  }
+  .pgTop {
+    padding: 9px 0;
+  }
+  .pgLine {
+    padding: 10px 0;
+  }
+  .pgNumbers strong {
+    font-size: 21px;
+  }
+  .pgTrack {
+    margin: 6px 0 8px;
+  }
+  .pg .pgHint {
+    margin-top: 1px;
+  }
+  .depth2 .pgLine {
+    padding-bottom: 28px;
+  }
+}

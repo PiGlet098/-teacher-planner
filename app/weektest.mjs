@@ -189,6 +189,7 @@ assert(
 await a.screenshot({ path: "/tmp/ed.png" });
 await btn("完成");
 await btn("進度");
+await btn("各校明細");
 await a.locator(".context select").nth(2).selectOption(grade);
 const bars = a
   .locator("article")
