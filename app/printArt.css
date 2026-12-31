@@ -648,3 +648,121 @@ main.wrap :is(.sheetPaper, .catBook, .pgSheet, .empty) :is(h2, h3, th),
 .fiveDays .currentDay .stamp b.hollow {
   color: white;
 }
+
+/* Variable Traditional Chinese UI subset. Other glyphs use the device fonts. */
+@font-face {
+  font-family: "Shiye TC";
+  src: url("./NotoSansTC-ui.ttf?inline") format("truetype");
+  font-weight: 400 500;
+  font-display: swap;
+}
+#root :is(main, nav, .tools, dialog, .modal, .overlay, footer) {
+  --display:
+    "Shiye TC", "Helvetica Neue", Arial, "PingFang TC", "Noto Sans TC",
+    "Microsoft JhengHei", sans-serif;
+  font-family: var(--display);
+  font-synthesis-weight: none;
+}
+#root
+  :is(main, nav, .tools, dialog, .modal, .overlay, footer)
+  :where(
+    button,
+    input,
+    select,
+    textarea,
+    b,
+    strong,
+    th,
+    summary,
+    label,
+    small,
+    span,
+    em,
+    div,
+    p,
+    td,
+    a,
+    i
+  ) {
+  font-weight: 400;
+}
+#root
+  :is(
+    h1,
+    h2,
+    h3,
+    h4,
+    .pgNumbers strong,
+    .spTotals strong,
+    .spSummary strong,
+    button.active,
+    button.current,
+    [aria-selected="true"]
+  ) {
+  font-weight: 500;
+}
+#root .spSheet .spCell b {
+  font-size: 13px;
+  font-weight: 400;
+}
+#root .spSheet .spNo b {
+  font-size: 15px;
+  font-weight: 400;
+}
+#root .spSheet .monthInk {
+  font-weight: 500;
+  color: var(--graphite);
+}
+#root .spSheet .monthInk .printMark {
+  width: 0.9em;
+  height: 0.9em;
+  color: var(--sub);
+}
+.sp .spSheet :is(.spCell, .spOutside, .spNo) {
+  min-height: clamp(44px, 5.9vh, 54px);
+}
+.sp .spSheet .spCell {
+  row-gap: 1px;
+}
+.sp .spSheet .spHeader {
+  height: 29px;
+}
+#root main.wrap :is(.toolbar, .spHead, .wkBar) {
+  margin-bottom: 10px;
+}
+#root main.wrap :is(.toolbar, .spHead, .wkBar) :is(h1, h2) {
+  font-size: clamp(20px, 2.1vw, 26px);
+}
+#root main.wrap :is(.tabs, .context, .toolbar, .wkBar, .spHead) button {
+  padding-block: 6px;
+  min-height: 38px;
+}
+#root
+  main.wrap
+  :is(.context, .toolbar, .wkBar, .spHead)
+  button
+  svg:not(.printMark) {
+  width: 17px;
+  height: 17px;
+}
+#root main.wrap .tabs {
+  padding: 3px;
+}
+#root header .wrap {
+  padding-block: 10px;
+  margin-bottom: 8px;
+}
+@media (max-width: 740px) {
+  #root .spSheet .spCell b {
+    font-size: 12px;
+  }
+  #root .spSheet .spNo b {
+    font-size: 12px;
+  }
+  #root main.wrap :is(.toolbar, .spHead, .wkBar) :is(h1, h2) {
+    font-size: 19px;
+  }
+  .sp .spSheet :is(.spCell, .spOutside, .spNo) {
+    min-height: 44px;
+  }
+}

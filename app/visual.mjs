@@ -3,15 +3,7 @@ import assert from "node:assert/strict";
 const run = process.argv[2] || "after";
 const click = (name) =>
   a.getByRole("button", { name, exact: true }).first().click();
-for (const name of [
-  "登記",
-  "每週",
-  "進度",
-  "目錄",
-  "學期",
-  "月曆",
-  "考前規劃",
-]) {
+for (const name of ["登記", "每週", "進度", "目錄", "學期"]) {
   await click(name);
   for (const [width, height] of [
     [1024, 768],
@@ -24,6 +16,8 @@ for (const name of [
     const widthBody = await a.evaluate(() => document.body.scrollWidth);
     assert.ok(widthBody <= width, name + width);
     if (name === "學期") {
+      assert.equal(await a.locator(".planNav").count(), 0);
+      assert.equal(await a.locator(".spSheet").count(), 1);
       const weeks = await a.evaluate(
         () =>
           [...document.querySelectorAll(".spLine:not(.spHeader)")].filter(
